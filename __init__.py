@@ -17,7 +17,7 @@ from pathlib import Path
 from . import model
 from .store import Store
 
-VERSION = '1.1.0'
+VERSION = '1.2.0-dev'
 
 GUIDE = (
     'You are the creative director. Write a storyboard of typed scenes; IDEA CUT owns layout, typography, camera and motion, '
@@ -31,7 +31,17 @@ GUIDE = (
     'steps{headline?, kicker?, text?, items:[{title, text?}] (2-6)} · stats{headline?, kicker?, items:[{value, label}] (1-4)} · '
     'quote{quote, author?, role?} · code{code, headline?, text?, title?} (lines starting with "$ " are typed like a terminal) · '
     'photo{image, kicker?, headline?, text?} (full-bleed picture) · gallery{images:[2-8], kicker?, headline?, text?} · '
-    'outro{headline, text?, cta?, url?}. '
+    'outro{headline, text?, cta?, url?} · '
+    'screen{clip, headline?, text?, step?, url?, frame?: browser|phone|none, trim?: {start, end} (seconds of the clip), '
+    'speed?: 0.25..4, zoom?: auto|off|1..3 (auto = the camera pushes in on every click/typing and pulls back for scrolls '
+    'and new pages; a number caps how far it zooms), cursor?: true|false, crop?: {x,y,w,h}}. '
+    'A screen scene plays a real video: clip is the "clip" path from ideacut_record (a recording Hermes made by driving a '
+    'browser) or any MP4/WebM/MOV the user gave you. For desktop software, IDE/terminal tutorials, or Android/iOS, '
+    'use a host recording/control tool only if it is actually available and authorized; otherwise ask for an existing recording. '
+    'IDEA CUT does not itself provide native desktop or mobile control. Imported clips without an interaction log have no automatic cursor tracking. '
+    'Its duration follows the clip (after trim and speed) unless set. '
+    'Recordings from ideacut_record are directed automatically: smooth pointer, click ripples, labels and camera moves. '
+    'Mix screen scenes with design scenes (title, features, stats, outro) so the video tells a story, not just a capture. '
     'DESIGN (optional, every scene) changes the composition without changing the template: {x, y} shift it (-0.4..0.4 of the '
     'frame), scale 0.7..1.5, rotate -8..8 degrees, motion auto|rise|fade|zoom|drift|still, easing smooth|snappy|linear, '
     'accent "#rrggbb" to give this scene its own colour, and crop {x,y,w,h} to zoom into a screenshot. Omit it for the '
@@ -55,10 +65,12 @@ SCENE = {'type': 'object', 'required': ['type'], 'properties': {
     'type': {'enum': list(model.SCENES)}, 'headline': {'type': 'string'}, 'kicker': {'type': 'string'}, 'text': {'type': 'string'},
     'image': {'type': 'string'}, 'images': {'type': 'array', 'items': {'type': 'string'}}, 'items': {'type': 'array', 'items': ITEM},
     'quote': {'type': 'string'}, 'author': {'type': 'string'}, 'role': {'type': 'string'}, 'code': {'type': 'string'},
-    'title': {'type': 'string'}, 'step': {'type': 'string'}, 'url': {'type': 'string'}, 'label': {'type': 'string'}, 'cta': {'type': 'string'},
+    'title': {'type': 'string'}, 'step': {'type': 'string'}, 'clip': {'type': 'string'},
+    'trim': {'type': 'object', 'properties': {'start': {'type': 'number'}, 'end': {'type': 'number'}}},
+    'speed': {'type': 'number'}, 'zoom': {}, 'crop': {'type': 'object', 'properties': {k: {'type': 'number'} for k in 'xywh'}}, 'url': {'type': 'string'}, 'label': {'type': 'string'}, 'cta': {'type': 'string'},
     'frame': {'enum': ['browser', 'phone', 'none']}, 'layout': {'enum': ['left', 'right', 'center']}, 'align': {'enum': ['center', 'left']},
     'focus': {'type': 'object', 'properties': {k: {'type': 'number'} for k in 'xywh'}},
-    'cursor': {'type': 'object', 'properties': {k: {'type': 'number'} for k in 'xy'}}, 'scroll': {'type': 'number'},
+    'cursor': {}, 'scroll': {'type': 'number'},
     'narration': {'type': 'string'}, 'duration': {'type': 'number'}, 'transition': {'enum': list(model.TRANSITIONS)}}}
 PROJECT_PROPS = {
     'title': {'type': 'string'}, 'ratio': {'enum': list(model.RATIOS)}, 'theme': {'enum': list(model.THEMES)},
@@ -96,6 +108,24 @@ TOOLS = {
         'parameters': {'type': 'object', 'required': ['url'], 'properties': {
             'url': {'type': 'string'}, 'mobile': {'type': 'boolean'}, 'full_page': {'type': 'boolean'},
             'actions': {'type': 'array', 'items': {'type': 'object'}}}}},
+    'ideacut_record': {
+        'description': 'Film a live website by driving a real browser yourself: IDEA CUT opens the URL in headless Chrome, plays '
+                       'your steps at a human pace (smooth scrolling, a gliding pointer, real clicks and typing, following links '
+                       'to new pages) and records it as a HiDPI 30 fps clip plus an interaction log. Use the returned "clip" path '
+                       'in a screen scene; the camera, pointer and click effects are added automatically from the log. '
+                       'Look at the returned "strip" image to check what was filmed before using it. '
+                       'steps (in order, max 40): {"scroll":"down"|"up"|"top"|"bottom"|pixels|"text of a section"} · '
+                       '{"click":"visible text, label or CSS selector"} · {"hover":"..."} · {"type":"words","into":"field label, '
+                       'placeholder or selector","submit":true?} · {"press":"Enter"} · {"wait":seconds} · {"back":true} · '
+                       '{"goto":"https://..."}. Any step can add "label":"short caption" (shown beside the click), '
+                       '"zoom":false (do not push in on it), "optional":true (skip it if the element is missing) and '
+                       '"hold":seconds (pause after it). Plan the route first with ideacut_capture so you click real text. '
+                       'Never submit forms that send messages, book, buy or log in, and never click links that leave for '
+                       'WhatsApp, email or payment pages. Only record sites the user asked about. mobile:true films the phone '
+                       'layout. Every connection goes through the same validating proxy as ideacut_capture.',
+        'parameters': {'type': 'object', 'required': ['url', 'steps'], 'properties': {
+            'url': {'type': 'string'}, 'steps': {'type': 'array', 'items': {'type': 'object'}},
+            'mobile': {'type': 'boolean'}, 'name': {'type': 'string'}}}},
     'ideacut_preview': {
         'description': 'Render still frames of the project into one contact-sheet image (one frame per scene, or at the given times in '
                        'seconds) and return its path. Look at it to check your own work before telling the user it is ready.',
@@ -236,6 +266,17 @@ def register(ctx):
         return render.capture(str(args.get('url', '')), s.captures, name, full_page=args.get('full_page', True) is not False,
                               mobile=bool(args.get('mobile')), actions=args.get('actions'))
 
+    def t_record(args):
+        from . import recorder
+        from urllib.parse import urlparse
+        import re
+        s = store()
+        host = re.sub(r'[^A-Za-z0-9.-]', '-', urlparse(str(args.get('url', ''))).hostname or 'page')[:50].strip('.-') or 'page'
+        label = re.sub(r'[^a-z0-9-]+', '-', str(args.get('name') or '').lower()).strip('-')[:30]
+        name = f'rec-{host}-{label + "-" if label else ""}{"m-" if args.get("mobile") else ""}{time.strftime("%H%M%S")}'
+        result = recorder.record(str(args.get('url', '')), args.get('steps') or [], s.captures, name, mobile=bool(args.get('mobile')))
+        return {**result, 'next': 'Check the strip image, then use {"type":"screen","clip": <clip>} in ideacut_create or ideacut_edit.'}
+
     def t_preview(args):
         from . import render
         s = store()
@@ -289,7 +330,7 @@ def register(ctx):
         return call
 
     handlers = {'ideacut_create': t_create, 'ideacut_edit': t_edit, 'ideacut_get': t_get, 'ideacut_capture': t_capture,
-                'ideacut_preview': t_preview, 'ideacut_export': t_export}
+                'ideacut_record': t_record, 'ideacut_preview': t_preview, 'ideacut_export': t_export}
     for name, schema in TOOLS.items():
         ctx.register_tool(name=name, toolset='ideacut', schema={'name': name, **schema}, handler=tool(handlers[name]))
 
@@ -340,7 +381,7 @@ def register(ctx):
 
     def r_asset(params, **kwargs):
         path = store().asset_path(params['project_id'], params['name'])
-        kind = mimetypes.guess_type(path.name)[0] or 'image/png'
+        kind = mimetypes.guess_type(path.name)[0] or ('video/mp4' if path.suffix == '.mp4' else 'image/png')
         return {'name': path.name, 'url': f'data:{kind};base64,' + base64.b64encode(path.read_bytes()).decode()}
 
     def r_export(params, **kwargs):

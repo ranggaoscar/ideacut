@@ -3,12 +3,7 @@
 **Turn any idea, website or product into a polished video — by talking to Hermes.**
 A Hermes plugin (agent tools + a Desktop page) · Created by **ROCK** · MIT
 
-**Status: v1.1.0, hackathon candidate.** Agent tools, capture, storyboard editing,
-preview and MP4 export are implemented and tested. The Desktop page is gallery-first
-and its layout, status reporting and chat handoff were exercised in a fixture harness
-(real page bundle, stubbed host); a native click-through in Hermes Desktop
-(manual edit → preview → reopen) has not been accepted yet, and voice-over still
-relies on an internal Hermes TTS import.
+**Status: v1.2.0 — AI video and tutorial studio.** Real browser recordings and editable video scenes join the gallery, image scenes, narration, music and Full HD export. Real-clip playback and recording/export have been exercised; integrated v1.2 native Desktop click-through remains unverified. Voice-over uses an internal Hermes TTS import.
 Read [Known limits](#known-limits) before relying on it. See
 [release review](docs/RELEASE-REVIEW.md) for the full audit.
 
@@ -23,6 +18,15 @@ Hermes: (reads supplied images → writes scenes → renders a contact sheet →
 ```
 
 ## How it works
+
+### Capture from the source that fits the story
+
+- **Website/web app:** `ideacut_record` executes agent-authored click, scroll, hover, typing and navigation steps on a public page. Real footage and its interaction log drive cinematic camera motion and cursor highlights.
+- **Desktop software, IDE and terminal tutorials:** use an available, authorized host recording/control tool, then import its recording. Native desktop control is not built into IDEA CUT.
+- **Android/iOS:** import device or emulator screen recordings. Automatic control requires separate host tooling; IDEA CUT does not provision it.
+- **Existing footage:** MP4/WebM/MOV clips can become `screen` scenes through Chat or the Studio's **Screen recording…** picker. Trim, speed, normalized crop, camera zoom, framing and scene text are editable. Automatic cursor/camera tracking requires an interaction log; ordinary imported footage has none.
+
+Hermes chooses an actually available capture route, records or imports, creates scenes, previews, edits and exports. If capture/control access is unavailable, import a user-provided recording instead of claiming automation.
 
 1. **Describe** — say what the video is about in any Hermes chat. In the IDEA CUT page, **Create with Hermes** opens a chat and leaves the caret in its composer.
 2. **Explore & capture** — Hermes opens the page in headless Chromium, screenshots it and reads its headings and buttons. Every connection goes through a validating proxy: names are resolved once, private/loopback/LAN/metadata answers are refused and the browser is pinned to the address that was checked. Only capture pages the user asked about.
@@ -60,6 +64,7 @@ Layout, typography, easing, camera and transitions are designed once, inside the
 | Tool | Does |
 |---|---|
 | `ideacut_capture` | Screenshot a public page (desktop or mobile) and describe what is on it |
+| `ideacut_record` | Record real browser interactions and an interaction log |
 | `ideacut_create` | Create a project from a storyboard |
 | `ideacut_edit` | Change scenes or project settings |
 | `ideacut_get` | Read the project as it is now, including manual edits |
@@ -87,7 +92,7 @@ See [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 python scripts/build.py                      # rebuild desktop/plugin.js after editing player.js or page.js
-python -m unittest discover -s tests -t .    # 35 tests: model, tools, real preview + MP4 export, gallery status, security
+python -m unittest discover -s tests -t .    # model, tools, preview/export, clips, gallery and security
 node tests/desktop.mjs                       # Desktop module contract and model parity
 hermes plugins validate . --json             # catalog preflight (one TTS warning expected)
 ```
@@ -105,7 +110,7 @@ hermes plugins validate . --json             # catalog preflight (one TTS warnin
 
 ## Known limits
 
-- Scenes use still images. Screen *recordings* (video clips) are not supported yet; a click-through is shown as screenshots with an animated cursor and camera.
+- Original clip audio is discarded on import; narration and music are mixed separately. Desktop/mobile control requires external host tools or user-supplied recordings. Recording does not bypass bot checks or authentication.
 - The live preview is silent; music and voice are in the exported file.
 - Render speed depends on the device and scene. Encoding has a 10-minute watchdog, a 2 GiB video-output limit and a 256 MB soundtrack limit; these are guards, not a complete process-tree disk quota.
 - Text looks best with Inter or Segoe UI Variable installed; other systems fall back to their system font.

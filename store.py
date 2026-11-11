@@ -20,6 +20,10 @@ from pathlib import Path
 from . import model
 
 IMAGE_TYPES = ('.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif')
+VIDEO_TYPES = ('.mp4', '.webm', '.mov', '.m4v', '.mkv')
+MAX_VIDEO_BYTES = 1024 * 1024 * 1024
+MAX_CLIP_SECONDS = 300
+CLIP_WIDTH = 2560
 MAX_WIDTH = 2880
 MAX_HEIGHT = 14000
 MAX_PIXELS = MAX_WIDTH * MAX_HEIGHT
@@ -48,6 +52,61 @@ def _write(path, data):
 
 def _slug(text):
     return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')[:32] or 'video'
+
+
+def probe_clip(path):
+    """Width, height, duration and frame count of a video we encoded."""
+    import shutil
+    import subprocess
+    from . import render
+    ffmpeg = Path(render.ffmpeg_path())
+    probe = shutil.which('ffprobe') or str(ffmpeg.with_name('ffprobe' + ffmpeg.suffix))
+    run = subprocess.run([probe, '-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries',
+                          'stream=width,height,nb_read_packets:format=duration', '-of', 'json', str(path)],
+                         capture_output=True, timeout=120)
+    info = json.loads(run.stdout or b'{}')
+    stream = (info.get('streams') or [{}])[0]
+    frames = int(stream.get('nb_read_packets') or 0)
+    duration = round(frames / 30, 3) if frames else round(float((info.get('format') or {}).get('duration') or 0), 3)
+    if not stream.get('width') or not duration:
+        raise model.StoryboardError('video has no readable picture')
+    return {'width': int(stream['width']), 'height': int(stream['height']), 'duration': duration, 'fps': 30,
+            'frames': frames or round(duration * 30)}
+
+
+def clean_events(log):
+    """Keep only the numbers and short strings the player reads from a recorder log."""
+    if not isinstance(log, dict) or log.get('source') != 'ideacut-recorder':
+        return None
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) < 1e7
+    cursor = [[round(float(c[0]), 3), round(float(c[1]), 4), round(float(c[2]), 4)] for c in (log.get('cursor') or [])[:20000]
+              if isinstance(c, list) and len(c) == 3 and all(num(v) for v in c)]
+    # ~25 samples a second is plenty for a smooth path and keeps project.json small
+    thin, last = [], -1.0
+    for i, c in enumerate(cursor):
+        if c[0] - last >= 0.04 or i == len(cursor) - 1:
+            thin.append(c)
+            last = c[0]
+    events = []
+    for e in (log.get('events') or [])[:400]:
+        if not isinstance(e, dict) or e.get('type') not in ('click', 'hover', 'type', 'scroll', 'navigate', 'key') or not num(e.get('t')):
+            continue
+        out = {'type': e['type'], 't': round(float(e['t']), 3)}
+        for key in ('t1', 'x', 'y', 'from', 'to'):
+            if num(e.get(key)):
+                out[key] = round(float(e[key]), 4)
+        if isinstance(e.get('box'), list) and len(e['box']) == 4 and all(num(v) for v in e['box']):
+            out['box'] = [round(float(v), 4) for v in e['box']]
+        if e.get('focus') is False:
+            out['focus'] = False
+        for key, limit in (('label', 80), ('url', 200), ('title', 120), ('text', 200)):
+            if isinstance(e.get(key), str):
+                out[key] = e[key][:limit]
+        events.append(out)
+    viewport = log.get('viewport') or {}
+    return {'mobile': bool(log.get('mobile')),
+            'viewport': {'width': int(viewport.get('width') or 1440), 'height': int(viewport.get('height') or 900)},
+            'url': str(log.get('url') or '')[:200], 'cursor': thin, 'events': events}
 
 
 class Store:
@@ -166,6 +225,69 @@ class Store:
             snapshot.unlink(missing_ok=True)
         return name
 
+    def _import_clip(self, folder, source, assets):
+        """Copy a video into the project as constant-30-fps H.264 (no audio) and record its facts.
+
+        A recording from ideacut_record carries its interaction log (<name>.events.json
+        next to the clip); it rides along so the player can direct the camera.
+        """
+        import shutil
+        import subprocess
+        import tempfile
+        from . import render
+        source = Path(source).expanduser()
+        if not source.is_absolute():
+            source = self.captures / source
+        if not source.is_file() or source.is_symlink():
+            raise model.StoryboardError(f'video not found: {source}. Give an absolute path to an MP4/WebM file, or record one first.')
+        if source.suffix.lower() not in VIDEO_TYPES:
+            raise model.StoryboardError(f'{source.name}: not a video ({", ".join(VIDEO_TYPES)})')
+        if source.stat().st_size > MAX_VIDEO_BYTES:
+            raise model.StoryboardError(f'{source.name}: videos must be under 1 GB')
+        (folder / 'assets').mkdir(parents=True, exist_ok=True)
+        fd, raw = tempfile.mkstemp(prefix='.import-', suffix=source.suffix.lower(), dir=folder / 'assets')
+        os.close(fd)
+        raw = Path(raw)
+        out = None
+        try:
+            # snapshot first, then let FFmpeg read our copy only
+            shutil.copyfile(source, raw)
+            digest = hashlib.sha256()
+            with open(raw, 'rb') as stream:
+                for chunk in iter(lambda: stream.read(1 << 20), b''):
+                    digest.update(chunk)
+            digest = digest.hexdigest()[:10]
+            for name, meta in assets.items():
+                if meta.get('sha') == digest and meta.get('kind') == 'clip':
+                    return name
+            name = f'{_slug(source.stem)}-{digest}.mp4'
+            out = folder / 'assets' / name
+            scale = f"fps=30,scale='min({CLIP_WIDTH},trunc(iw/2)*2)':-2:flags=lanczos,format=yuv420p"
+            run = subprocess.run([render.ffmpeg_path(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(raw),
+                                  '-t', str(MAX_CLIP_SECONDS), '-an', '-vf', scale, '-c:v', 'libx264', '-preset', 'medium',
+                                  '-crf', '16', '-movflags', '+faststart', str(out)], capture_output=True, timeout=900)
+            if run.returncode or not out.is_file():
+                tail = run.stderr.decode(errors='replace')[-300:].strip()
+                raise model.StoryboardError(f'{source.name}: could not read video ({tail})')
+            meta = {'kind': 'clip', **probe_clip(out), 'sha': digest, 'source': source.name}
+            events = source.with_name(source.stem + '.events.json')
+            if events.is_file() and events.stat().st_size < 4 * 1024 * 1024:
+                log = clean_events(json.loads(events.read_text(encoding='utf-8')))
+                if log:
+                    meta['events'] = log
+            assets[name] = meta
+            return name
+        except model.StoryboardError:
+            if out is not None:
+                out.unlink(missing_ok=True)
+            raise
+        except Exception as exc:
+            if out is not None:
+                out.unlink(missing_ok=True)
+            raise model.StoryboardError(f'{source.name}: could not import video ({exc})') from None
+        finally:
+            raw.unlink(missing_ok=True)
+
     def _adopt_images(self, folder, project):
         """Turn every image reference (path or existing name) into a project asset name."""
         assets = project.setdefault('assets', {})
@@ -178,6 +300,9 @@ class Store:
                     scene[key] = one(scene[key])
             if scene.get('images'):
                 scene['images'] = [one(ref) for ref in scene['images']]
+            if scene.get('clip') and scene['clip'] not in assets:
+                scene['clip'] = self._import_clip(folder, scene['clip'], assets)
+        model.fit_clips(project, assets)
         music = project.get('music') or {}
         if music.get('style') == 'file':
             source = Path(str(music.get('file', ''))).expanduser()

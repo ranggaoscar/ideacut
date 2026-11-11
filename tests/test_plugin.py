@@ -49,7 +49,7 @@ class PluginTests(unittest.TestCase):
             {'type': 'outro', 'headline': 'Try it', 'cta': 'Start', 'duration': 1.5}]}
 
     def test_registration(self):
-        self.assertEqual(set(self.ctx.tools), {'ideacut_create', 'ideacut_edit', 'ideacut_get', 'ideacut_capture', 'ideacut_preview', 'ideacut_export'})
+        self.assertEqual(set(self.ctx.tools), {'ideacut_create', 'ideacut_edit', 'ideacut_get', 'ideacut_capture', 'ideacut_record', 'ideacut_preview', 'ideacut_export'})
         self.assertEqual(set(self.ctx.rpcs), {'projects', 'project', 'edit', 'create', 'delete', 'asset', 'export', 'job', 'info'})
         for tool in self.ctx.tools.values():
             self.assertEqual(tool['schema']['parameters']['type'], 'object')

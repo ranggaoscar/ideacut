@@ -1,6 +1,6 @@
 name: ideacut
-version: 1.1.0
-description: "IDEA CUT — turn any idea, website or product into a polished video by talking to Hermes."
+version: 1.2.0
+description: "IDEA CUT — an AI video and tutorial studio with browser recording and editable video scenes."
 manifest_version: 2
 api_version: 1
 author:
@@ -17,5 +17,6 @@ provides_tools:
   - ideacut_edit
   - ideacut_get
   - ideacut_capture
+  - ideacut_record
   - ideacut_preview
   - ideacut_export

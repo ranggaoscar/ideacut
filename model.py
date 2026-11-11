@@ -38,17 +38,25 @@ SCENES = {
     'photo': {'image': ('image',), 'kicker': T(60), 'headline': T(140), 'text': T(260), 'position': T(30)},
     'gallery': {'images': ('images',), 'kicker': T(60), 'headline': T(120), 'text': T(200)},
     'outro': {'headline': T(140), 'text': T(260), 'cta': T(40), 'url': T(80), 'logo': ('image',)},
+    # a screen recording or imported video clip, filmed with an automatic camera
+    'screen': {'clip': ('clip',), 'headline': T(120), 'text': T(260), 'step': T(30), 'url': T(120),
+               'frame': ('enum', ('browser', 'phone', 'none')), 'trim': ('range',), 'speed': ('number', 0.25, 4.0),
+               'zoom': ('zoom',), 'cursor': ('bool',), 'crop': ('box',)},
 }
 REQUIRED = {'title': ('headline',), 'statement': ('headline',), 'showcase': ('image',), 'features': ('items',),
             'steps': ('items',), 'stats': ('items',), 'quote': ('quote',), 'code': ('code',), 'photo': ('image',),
-            'gallery': ('images',), 'outro': ('headline',)}
+            'gallery': ('images',), 'outro': ('headline',), 'screen': ('clip',)}
 ALIASES = {'title': 'headline', 'heading': 'headline', 'subtitle': 'text', 'sub': 'text', 'body': 'text', 'caption': 'text',
            'description': 'text', 'bullets': 'items', 'cards': 'items', 'eyebrow': 'kicker', 'screenshot': 'image',
-           'voiceover': 'narration', 'voice_over': 'narration', 'button': 'cta', 'highlight': 'focus', 'click': 'cursor'}
+           'voiceover': 'narration', 'voice_over': 'narration', 'button': 'cta', 'highlight': 'focus', 'click': 'cursor', 'video': 'clip',
+           'recording': 'clip'}
 TYPE_ALIASES = {'hero': 'title', 'intro': 'title', 'cta': 'outro', 'end': 'outro', 'closing': 'outro', 'demo': 'showcase',
-                'screenshot': 'showcase', 'screen': 'showcase', 'feature': 'features', 'list': 'features', 'tutorial': 'steps',
+                'screenshot': 'showcase', 'feature': 'features', 'list': 'features', 'tutorial': 'steps',
                 'process': 'steps', 'stat': 'stats', 'metrics': 'stats', 'numbers': 'stats', 'testimonial': 'quote',
-                'terminal': 'code', 'image': 'photo', 'text': 'statement', 'wall': 'gallery'}
+                'terminal': 'code', 'image': 'photo', 'text': 'statement', 'wall': 'gallery', 'recording': 'screen',
+                'video': 'screen', 'clip': 'screen', 'screencast': 'screen', 'walkthrough': 'screen'}
+MAX_CLIP_SCENE = 90
+ZOOM_MODES = ('auto', 'off')
 
 
 class StoryboardError(ValueError):
@@ -127,8 +135,38 @@ def _field(spec, value, name, warn):
             return value
         warn(f'{name}: {value!r} is not one of {", ".join(spec[1])}; using the default')
         return None
-    if kind == 'image':
+    if kind in ('image', 'clip'):
         return _clean(value, 600, name, warn)
+    if kind == 'bool':
+        return bool(value)
+    if kind == 'number':
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            if not spec[1] <= value <= spec[2]:
+                warn(f'{name}: kept between {spec[1]} and {spec[2]}')
+            return round(min(spec[2], max(spec[1], float(value))), 3)
+        warn(f'{name}: expected a number')
+        return None
+    if kind == 'zoom':
+        if value in ZOOM_MODES:
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            return round(min(3.0, max(1.0, float(value))), 2)
+        warn(f'{name}: use auto, off or a maximum zoom from 1 to 3')
+        return None
+    if kind == 'range':
+        if isinstance(value, (list, tuple)) and len(value) == 2:
+            value = {'start': value[0], 'end': value[1]}
+        ok = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+        if not isinstance(value, dict) or not (ok(value.get('start', 0)) and (value.get('end') is None or ok(value['end']))):
+            warn(f'{name}: expected {{start, end}} in seconds of the clip; ignored')
+            return None
+        out = {'start': round(float(value.get('start', 0)), 3)}
+        if value.get('end') is not None:
+            if value['end'] <= out['start'] + 0.3:
+                warn(f'{name}: end must be after start; ignored')
+                return None
+            out['end'] = round(float(value['end']), 3)
+        return out
     if kind == 'images':
         if not isinstance(value, list):
             warn(f'{name}: expected a list of images')
@@ -205,6 +243,8 @@ def auto_duration(scene):
         base = 4.0 + min(8.0, len(str(scene.get('code') or '')) / 34)
     elif kind == 'gallery':
         base = 5.5
+    elif kind == 'screen':
+        return 8.0  # replaced by the clip's real length once it is known (fit_clips)
     else:
         base = 5.0
     narration = len(str(scene.get('narration') or '').split())
@@ -220,6 +260,8 @@ def _scene(raw, index, warn, used):
     kind = raw.pop('type', None) or raw.pop('kind', None)
     if isinstance(kind, str):
         kind = TYPE_ALIASES.get(kind.strip().lower(), kind.strip().lower())
+    if kind == 'screen' and not (raw.get('clip') or raw.get('video') or raw.get('recording')) and (raw.get('image') or raw.get('screenshot')):
+        kind = 'showcase'  # 1.1 storyboards used "screen" for a still screenshot
     if kind not in SCENES:
         raise StoryboardError(f'scene {index + 1}: unknown type {kind!r}. Use one of: {", ".join(SCENES)}')
     spec = SCENES[kind]
@@ -258,9 +300,10 @@ def _scene(raw, index, warn, used):
     duration = raw.get('duration')
     explicit = isinstance(duration, (int, float)) and not isinstance(duration, bool) and math.isfinite(duration) and not raw.get('duration_auto')
     if explicit:
-        if not 1.5 <= duration <= 30:
-            warn(f'{where}.duration: kept between 1.5 and 30 seconds')
-        scene['duration'] = round(min(30.0, max(1.5, float(duration))), 2)
+        top = MAX_CLIP_SCENE if kind == 'screen' else 30
+        if not 1.5 <= duration <= top:
+            warn(f'{where}.duration: kept between 1.5 and {top} seconds')
+        scene['duration'] = round(min(float(top), max(1.5, float(duration))), 2)
     else:
         scene['duration'] = auto_duration(scene)
         scene['duration_auto'] = True
@@ -340,6 +383,8 @@ def normalize(data):
         project['voice'] = {'enabled': bool(voice)}
     used = set()
     project['scenes'] = [_scene(s, i, warn, used) for i, s in enumerate(scenes)]
+    if isinstance(data.get('assets'), dict):
+        fit_clips(project, data['assets'])
     total = sum(s['duration'] for s in project['scenes'])
     if total > MAX_SECONDS:
         raise StoryboardError(f'video is {total:.0f}s; keep it under {MAX_SECONDS}s')
@@ -347,6 +392,29 @@ def normalize(data):
         if key in data:
             project[key] = copy.deepcopy(data[key])
     return project, warnings
+
+
+def clip_span(scene, meta):
+    """(start, end) seconds of the clip a screen scene plays."""
+    length = float((meta or {}).get('duration') or 0)
+    trim = scene.get('trim') or {}
+    start = min(float(trim.get('start', 0)), max(0.0, length - 0.5))
+    end = min(float(trim.get('end', length)), length) if length else float(trim.get('end', start + 8))
+    return start, max(start + 0.5, end)
+
+
+def fit_clips(project, assets):
+    """Time screen scenes by their clip: (end - start) / speed, unless a duration was set by hand."""
+    for scene in project['scenes']:
+        if scene['type'] != 'screen':
+            continue
+        meta = assets.get(scene.get('clip'))
+        if not meta or not meta.get('duration'):
+            continue
+        start, end = clip_span(scene, meta)
+        if scene.get('duration_auto'):
+            scene['duration'] = round(min(float(MAX_CLIP_SCENE), max(1.5, (end - start) / scene.get('speed', 1.0))), 2)
+    return project
 
 
 def images(project):

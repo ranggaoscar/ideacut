@@ -38,6 +38,12 @@ assert.deepEqual(IdeaCut.TRANSITIONS, py.transitions)
 assert.deepEqual([...IdeaCut.ICONS].sort(), [...py.icons].sort())
 assert.deepEqual(Object.keys(IdeaCut.SIZES), py.ratios)
 for (const [type, fields] of Object.entries(FIELDS)) for (const [key] of fields) assert.ok(py.fields[type].includes(key), `${type}.${key} is not a model field`)
+assert.deepEqual(FIELDS.screen.map(([key]) => key), ['clip', 'step', 'headline', 'text', 'url', 'frame', 'trim', 'speed', 'crop', 'zoom'])
+const page = read('page.js')
+for (const control of ['CLIP_FILTERS', 'Screen recording…', "setTrim('start'", "setTrim('end'", 'setSpeed', 'setCrop', 'scene.zoom']) assert.ok(page.includes(control), `screen editor missing ${control}`)
+assert.ok(/extensions: \['mp4', 'webm', 'mov', 'm4v', 'mkv'\]/.test(page), 'clip picker must include supported video extensions')
+assert.ok(/min: 0\.25, max: 4/.test(page), 'speed control must expose the model range')
+assert.ok(/fractions 0–1/.test(page), 'crop controls must explain normalized coordinates')
 for (const scene of Object.values(BLANK)) assert.ok(py.types.includes(scene.type))
 
 const p = { scenes: [{ duration: 3 }, { duration: 5 }] }

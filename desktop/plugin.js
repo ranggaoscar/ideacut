@@ -252,6 +252,13 @@ const IdeaCut = (() => {
 .icp-cursor svg{width:100%;height:100%;color:#fff;stroke:#111;stroke-width:1.2}
 .icp-ripple{position:absolute;left:0;top:0;width:90u;height:90u;margin:-45u 0 0 -45u;border-radius:50%;border:3u solid var(--accent);background:var(--accentSoft);opacity:0;z-index:4}
 
+/* screen recording */
+.icp-film{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background:var(--well)}
+.icp-film>img,.icp-film>video{position:absolute;left:0;top:0;width:100%;height:100%;display:block;object-fit:fill}
+.icp-film .icp-cursor{width:40u;height:40u}
+.icp-tap{position:absolute;left:0;top:0;width:70u;height:70u;margin:-35u 0 0 -35u;border-radius:50%;background:rgba(255,255,255,.32);border:3u solid rgba(255,255,255,.95);box-shadow:0 6u 22u rgba(0,0,0,.35);opacity:0;z-index:5}
+.icp-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 18%);z-index:6}
+
 /* features / steps / stats */
 .icp-pad{position:absolute;inset:0;padding:120u 120u 110u;display:flex;flex-direction:column}
 .icp-pad>.icp-h{font-size:84u;max-width:1300u}
@@ -539,6 +546,233 @@ const IdeaCut = (() => {
         ripple.style.transform = `translate3d(${r3(ex)}px,${r3(ey)}px,0) scale(${r3((0.3 + 1.3 * E.out(rp)) / k)})`
       }
     }
+  }
+
+
+  /* A screen recording, directed: the camera reads the recorder's interaction log
+   * (clicks, typing, scrolls, page changes) and pushes in on each interaction,
+   * pans between nearby ones and pulls back to show scrolls and new pages. The
+   * pointer is drawn here from the logged path, so it is always crisp and smooth.
+   * Everything is a pure function of clip time, like every other scene. */
+  function cameraKeys(events, base, zmax) {
+    const keys = [{ t: -1e9, ...base }]
+    const focus = events.filter(e => (e.type === 'click' || e.type === 'type' || e.type === 'hover') && e.focus !== false && e.x != null)
+    const breaks = events.filter(e => e.type === 'scroll' || e.type === 'navigate').map(e => e.t).sort((a, b) => a - b)
+    const nextBreak = t => { const b = breaks.find(v => v > t + 0.05); return b == null ? 1e9 : b }
+    const shot = e => {
+      const bw = e.box ? e.box[2] : 0.14, bh = e.box ? e.box[3] : 0.08
+      const k = clamp(0.36 / Math.max(bw, bh * 1.2, 0.04), 1.45, zmax)
+      return { k, x: e.x, y: e.y }
+    }
+    let i = 0
+    while (i < focus.length) {
+      const group = [focus[i]]
+      // interactions close together share one push-in: the camera pans instead of bouncing
+      while (i + 1 < focus.length) {
+        const prev = group[group.length - 1], nx = focus[i + 1]
+        if (nextBreak(prev.t) > nx.t && nx.t - (prev.t1 || prev.t) < 2.2) { group.push(nx); i++ } else break
+      }
+      i++
+      const last = keys[keys.length - 1]
+      keys.push({ t: Math.max(group[0].t - 1.0, last.t + 0.05), ...base })
+      let out = 0.95
+      group.forEach((e, j) => {
+        const s = shot(e), prevKey = keys[keys.length - 1]
+        keys.push({ t: Math.max(e.t - 0.12, prevKey.t + 0.45), ...s })
+        const isLast = j === group.length - 1
+        const hold = (e.t1 || e.t) + (isLast ? (e.type === 'hover' ? 0.9 : 1.15) : 0.25)
+        // a scroll or a new page is coming: be wide again by the time it starts
+        const nb = nextBreak(e.t)
+        let end = hold
+        if (nb - 0.3 < hold) { end = nb - 0.3; out = 0.6 }
+        keys.push({ t: Math.max(end, keys[keys.length - 1].t + 0.15), ...s })
+      })
+      keys.push({ t: keys[keys.length - 1].t + out, ...base })
+    }
+    return keys
+  }
+  function cameraAt(keys, t) {
+    let j = 0
+    while (j + 1 < keys.length && keys[j + 1].t <= t) j++
+    const a = keys[j], b = keys[j + 1]
+    if (!b) return a
+    const p = E.inOut(clamp((t - a.t) / Math.max(1e-3, b.t - a.t)))
+    return { k: Math.exp(lerp(Math.log(a.k), Math.log(b.k), p)), x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p) }
+  }
+  function pathAt(samples, t) {
+    if (!samples.length) return null
+    let lo = 0, hi = samples.length - 1
+    if (t <= samples[0][0]) return samples[0]
+    if (t >= samples[hi][0]) return samples[hi]
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (samples[m][0] <= t) lo = m; else hi = m }
+    const a = samples[lo], b = samples[hi], p = (t - a[0]) / Math.max(1e-4, b[0] - a[0])
+    return [t, lerp(a[1], b[1], p), lerp(a[2], b[2], p)]
+  }
+  const shortUrl = url => String(url || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+
+  B.screen = (root, sc, cx) => {
+    const c = cx.clip(sc.clip)
+    const { W, H, u, portrait } = cx
+    const cw = c ? c.w : 1920, ch = c ? c.h : 1080, aspect = cw / ch
+    const log = (c && c.events) || null
+    const kind = sc.frame || (log && log.mobile ? 'phone' : 'browser')
+    const hasText = !!(sc.headline || sc.text || sc.step)
+
+    let text = null, stepEl = null, ws = [], body = null
+    if (hasText) {
+      text = el('div', 'icp-show-text', root); text.dataset.c = ''
+      if (sc.step) stepEl = el('div', 'icp-step', text, /^\d+$/.test(String(sc.step)) ? 'Step ' + String(sc.step).padStart(2, '0') : sc.step)
+      const h = sc.headline ? el('h2', 'icp-h', text) : null
+      if (h) ws = words(h, sc.headline)
+      body = sc.text ? el('p', 'icp-p', text, sc.text) : null
+      Object.assign(text.style, { left: W * 0.08 + 'px', width: W * 0.84 + 'px', top: (portrait ? H * 0.07 : H * 0.055) + 'px', gap: 16 * u + 'px' })
+      if (h) { h.style.width = '100%'; fit(h, (portrait ? 76 : 60) * u, 36 * u, H * (portrait ? 0.12 : 0.085)) }
+      if (body) { body.style.maxWidth = (portrait ? W * 0.84 : 1200 * u) + 'px'; body.style.fontSize = 30 * u + 'px' }
+    }
+    const textH = text ? text.offsetHeight + (portrait ? H * 0.07 : H * 0.055) + 34 * u : 0
+    const chromeH = kind === 'browser' ? 50 * u : 0
+    const bezel = kind === 'phone' ? 16 * u : 0
+    const availW = W * (portrait ? 0.9 : hasText ? 0.8 : 0.875)
+    const availH = H - textH - H * (hasText ? 0.065 : 0.11)
+    let vw = availW - bezel * 2, vh = vw / aspect
+    if (vh + chromeH + bezel * 2 > availH) { vh = availH - chromeH - bezel * 2; vw = vh * aspect }
+    const fw = vw + bezel * 2, fh = vh + chromeH + bezel * 2
+    const cym = textH + availH / 2 + (hasText ? 0 : H * 0.005)
+    const stage = el('div', 'icp-stage3d', root)
+    Object.assign(stage.style, { left: W / 2 - fw / 2 + 'px', top: cym - fh / 2 + 'px', width: fw + 'px', height: fh + 'px' })
+    const glow = el('div', 'icp-glow', stage)
+    const frame = el('div', 'icp-frame', stage); frame.dataset.kind = kind
+    let pillText = null
+    if (kind === 'browser') {
+      const bar = el('div', 'icp-chrome', frame); bar.style.height = chromeH + 'px'
+      el('i', '', bar); el('i', '', bar); el('i', '', bar)
+      const pill = el('span', '', bar); svg(ICONS.lock, '', pill)
+      pillText = document.createTextNode(shortUrl(sc.url || (log && log.url) || cx.project.url || cx.project.title || ''))
+      pill.appendChild(pillText)
+    }
+    if (kind === 'none') frame.style.borderRadius = 22 * u + 'px'
+    const view = el('div', 'icp-view', frame)
+    Object.assign(view.style, { left: bezel + 'px', top: chromeH + bezel + 'px', width: vw + 'px', height: vh + 'px' })
+    if (kind === 'phone') { view.style.borderRadius = 38 * u + 'px'; const isl = el('div', 'icp-island', frame); isl.style.top = bezel + 14 * u + 'px' }
+    const film = el('div', 'icp-film', view)
+    Object.assign(film.style, { width: vw + 'px', height: vh + 'px' })
+    let media = null
+    if (c && c.seq) media = el('img', '', film)
+    else if (c && c.video) {
+      media = el('video', '', film)
+      Object.assign(media, { muted: true, playsInline: true, preload: 'metadata', src: c.video })
+      media.setAttribute('muted', ''); media.setAttribute('playsinline', '')
+    }
+    el('div', 'icp-shine', view)
+
+    const mobile = !!(log && log.mobile)
+    const showCursor = sc.cursor !== false && log && log.cursor && log.cursor.length > 1
+    const pointer = showCursor && !mobile ? el('div', 'icp-cursor', film) : null
+    if (pointer) svg(ICONS.cursor, '', pointer, true)
+    const tap = log && (mobile || sc.cursor !== false) ? el('div', mobile ? 'icp-tap' : 'icp-ripple', film) : null
+    const callout = el('div', 'icp-callout', view); callout.style.display = 'none'
+
+    const events = (log && log.events) || []
+    const clicks = events.filter(e => e.type === 'click' && e.x != null)
+    const breakAfter = t => { const b = events.find(e => (e.type === 'scroll' || e.type === 'navigate') && e.t > t + 0.05); return b ? b.t : 1e9 }
+    const labelled = events.filter(e => e.label && e.x != null).map(e => ({ ...e, until: Math.min((e.t1 || e.t) + 1.4, breakAfter(e.t) - 0.1) }))
+    const navs = events.filter(e => e.type === 'navigate' && e.url)
+    const crop = sc.crop && sc.crop.w > 0 && sc.crop.h > 0 ? sc.crop : null
+    const base = crop ? { k: clamp(1 / Math.max(crop.w, crop.h), 1, 3), x: crop.x + crop.w / 2, y: crop.y + crop.h / 2 } : { k: 1, x: 0.5, y: 0.5 }
+    const zoom = sc.zoom == null ? 'auto' : sc.zoom
+    const keys = zoom === 'off' || !events.length ? [{ t: -1e9, ...base }] : cameraKeys(events, base, typeof zoom === 'number' ? Math.max(zoom, 1.05) : 1.9)
+    const length = c ? c.duration : sc.duration
+    const t0 = Math.min((sc.trim && sc.trim.start) || 0, Math.max(0, length - 0.5))
+    const t1 = Math.max(t0 + 0.5, Math.min((sc.trim && sc.trim.end) || length, length))
+    const speed = sc.speed || 1
+    const tip = 40 * u * (5 / 24), tipY = 40 * u * (3 / 24)
+
+    // live preview: a <video> that plays while the timeline runs and seeks while scrubbing
+    let lastWall = 0, lastCt = -1, idle = null, disposed = false
+    function pauseVideo() {
+      clearTimeout(idle); idle = null
+      if (media && c && c.video) media.pause()
+    }
+    function syncVideo(ct) {
+      if (disposed) return
+      const now = performance.now(), dc = ct - lastCt, dt = (now - lastWall) / 1000
+      const running = lastCt >= 0 && dc > 0 && dc < 0.3 && dt < 0.3
+      lastWall = now; lastCt = ct
+      if (running) {
+        if (Math.abs(media.currentTime - ct) > 0.3) media.currentTime = ct
+        media.playbackRate = speed
+        if (media.paused) media.play().catch(() => {})
+        clearTimeout(idle); idle = setTimeout(() => { if (!disposed) media.pause() }, 200)
+      } else {
+        media.pause()
+        if (Math.abs(media.currentTime - ct) > 0.03) media.currentTime = ct
+      }
+    }
+
+    const update = t => {
+      if (stepEl) rise(stepEl, t, 0.1, 22 * u)
+      const done = ws.length ? reveal(ws, t, 0.2, 0.05, 0.85) : 0.2
+      if (body) rise(body, t, Math.min(done, 1.0), 26 * u)
+      const ct = Math.min(t1 - 1 / 30, t0 + Math.max(0, t) * speed)
+      // the device arrives with a short 3D settle, then holds still so the recording reads
+      const inP = seg(t, 0, 1.1)
+      const cam = cameraAt(keys, ct)
+      const k = Math.max(1, cam.k)
+      const deep = clamp((k - 1) / 0.8)
+      put(frame, { o: clamp(t / 0.3), y: (1 - inP) * 160 * u, rx: lerp(22, 0, inP), s: lerp(0.9, 1, inP) * (1 + 0.025 * deep) })
+      put(glow, { o: 0.75 * inP + 0.25 * deep, s: 1 + 0.03 * Math.sin(t * 0.8) })
+      const cxp = clamp(cam.x, 0.5 / k, 1 - 0.5 / k), cyp = clamp(cam.y, 0.5 / k, 1 - 0.5 / k)
+      const tx = vw / 2 - cxp * vw * k, ty = vh / 2 - cyp * vh * k
+      film.style.transform = `translate3d(${r3(tx)}px,${r3(ty)}px,0) scale(${r3(k)})`
+      // pixels
+      if (media && c.seq) {
+        const i = clamp(Math.round(ct * c.fps), 0, c.seq.count - 1)
+        if (media.dataset.i !== String(i)) {
+          media.dataset.i = String(i)
+          media.src = c.seq.base + String(i + 1).padStart(6, '0') + '.jpg'
+          if (media.decode) cx.hold(media.decode().catch(() => {}))
+        }
+      } else if (media && c.video && media.readyState !== undefined) {
+        try { syncVideo(ct) } catch (e) { /* not seekable yet */ }
+      }
+      // url bar follows the pages the recording visits
+      if (pillText && navs.length) {
+        let url = log.url
+        for (const n of navs) if (n.t <= ct + 0.1) url = n.url
+        const label = shortUrl(url)
+        if (pillText.data !== label) pillText.data = label
+      }
+      // pointer, press and ripple
+      const lastClick = clicks.filter(e => e.t <= ct + 0.06 && breakAfter(e.t) > ct).pop()
+      const since = lastClick ? ct - lastClick.t : 99
+      if (pointer) {
+        const pos = pathAt(log.cursor, ct)
+        const press = 1 - 0.18 * Math.sin(Math.PI * clamp((since + 0.06) / 0.3))
+        const size = press / Math.pow(k, 0.55)
+        pointer.style.opacity = String(r3(clamp(t / 0.5)))
+        pointer.style.transform = `translate3d(${r3(pos[1] * vw - tip * size)}px,${r3(pos[2] * vh - tipY * size)}px,0) scale(${r3(size)})`
+      }
+      if (tap) {
+        const rp = clamp(since / (mobile ? 0.55 : 0.7))
+        tap.style.opacity = String(r3(lastClick && rp < 1 ? (mobile ? 1 - rp * rp : 1 - rp) : 0))
+        if (lastClick) tap.style.transform = `translate3d(${r3(lastClick.x * vw)}px,${r3(lastClick.y * vh)}px,0) scale(${r3((mobile ? 0.8 + 0.4 * rp : 0.3 + 1.2 * E.out(rp)) / Math.pow(k, 0.5))})`
+      }
+      // an optional label from the script appears beside the thing it names
+      const lab = labelled.filter(e => e.t - 0.3 <= ct && ct <= e.until).pop()
+      if (lab) {
+        if (callout.textContent !== lab.label) callout.textContent = lab.label
+        callout.style.display = 'block'
+        const sx = tx + lab.x * vw * k, sy = ty + (lab.box ? lab.box[1] + lab.box[3] : lab.y) * vh * k
+        callout.style.left = r3(clamp(sx - callout.offsetWidth / 2, 14 * u, vw - callout.offsetWidth - 14 * u)) + 'px'
+        callout.style.top = r3(sy + 24 * u + callout.offsetHeight < vh ? sy + 24 * u : Math.max(12 * u, ty + (lab.box ? lab.box[1] : lab.y) * vh * k - callout.offsetHeight - 24 * u)) + 'px'
+        const a = seg(ct, lab.t - 0.3, 0.45, E.out), b = 1 - seg(ct, lab.until - 0.3, 0.3, E.in)
+        callout.style.opacity = String(r3(Math.min(a, b)))
+        callout.style.transform = `translate3d(0,${r3((1 - a) * 14 * u)}px,0)`
+      } else callout.style.display = 'none'
+    }
+    update.pauseVideo = pauseVideo
+    update.dispose = () => { disposed = true; pauseVideo(); if (media && c && c.video) { media.removeAttribute('src'); media.load() } }
+    return update
   }
 
   function gridFor(n, portrait) {
@@ -884,6 +1118,16 @@ const IdeaCut = (() => {
     const assets = opts.assets || {}
     const meta = project.assets || {}
     const asset = name => (name && assets[name] ? { url: assets[name], w: (meta[name] || {}).width || 1600, h: (meta[name] || {}).height || 1000 } : null)
+    // a clip is either a frame sequence on disk (export: exact frames) or a video URL (live preview)
+    const clip = name => {
+      const m = meta[name], src = assets[name]
+      if (!name || !m || !src) return null
+      return { w: m.width || 1920, h: m.height || 1080, duration: m.duration || 0, fps: m.fps || 30, events: m.events || null,
+               seq: typeof src === 'object' ? src : null, video: typeof src === 'string' ? src : null }
+    }
+    // frames that are still decoding; export waits for them before each screenshot
+    const busy = new Set()
+    const hold = p => { if (p && p.then) { busy.add(p); p.then(() => busy.delete(p), () => busy.delete(p)) } }
     const st = starts(project), total = duration(project)
     const scenes = project.scenes.map((sc, index) => {
       const root = el('div', 'icp-scene', scenesRoot)
@@ -897,7 +1141,7 @@ const IdeaCut = (() => {
         if (lum > 0.62) root.style.setProperty('--onAccent', '#0b0b0c')
       }
       let update = () => {}
-      try { update = (B[sc.type] || B.statement)(root, sc, { W, H, u, portrait, asset, project, index }) || update }
+      try { update = (B[sc.type] || B.statement)(root, sc, { W, H, u, portrait, asset, clip, hold, project, index }) || update }
       catch (err) { root.textContent = ''; if (opts.onError) opts.onError(err, index) }
       root.style.display = 'none'
       return { root, update, sc }
@@ -921,6 +1165,7 @@ const IdeaCut = (() => {
       const blend = index + E.inOut(clamp(local / 1.2)) - 1
       background(t, blend)
       if (index !== current) {
+        if (current >= 0 && scenes[current].update.pauseVideo) scenes[current].update.pauseVideo()
         scenes.forEach((s, i) => { s.root.style.display = i === index ? 'block' : 'none' })
         current = index
       }
@@ -997,7 +1242,8 @@ const IdeaCut = (() => {
     seek(opts.time || 0)
     return {
       width: W, height: H, duration: total, starts: st, seek, ready: Promise.all(pending).then(() => true),
-      destroy() { if (ro) ro.disconnect(); stage.remove() }
+      settle: () => Promise.all(Array.from(busy)).then(() => true),
+      destroy() { if (ro) ro.disconnect(); scenes.forEach(s => { if (s.update.dispose) s.update.dispose() }); stage.remove() }
     }
   }
 
@@ -1016,8 +1262,9 @@ if (typeof window !== 'undefined') window.IdeaCut = IdeaCut
 const rpc = (name, params = {}) => host.request(`plugin.ideacut.${name}`, params)
 const THEME_NAMES = Object.keys(IdeaCut.THEMES)
 const RATIOS = [['16:9', 'Landscape'], ['9:16', 'Vertical'], ['1:1', 'Square'], ['4:5', 'Portrait']]
-const TYPE_LABEL = { title: 'Title', statement: 'Statement', showcase: 'Showcase', features: 'Features', steps: 'Steps', stats: 'Numbers', quote: 'Quote', code: 'Code', photo: 'Photo', gallery: 'Gallery', outro: 'Outro' }
+const TYPE_LABEL = { title: 'Title', statement: 'Statement', showcase: 'Showcase', features: 'Features', steps: 'Steps', stats: 'Numbers', quote: 'Quote', code: 'Code', photo: 'Photo', gallery: 'Gallery', outro: 'Outro', screen: 'Screen recording' }
 const IMAGE_FILTERS = [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }]
+const CLIP_FILTERS = [{ name: 'Video clips', extensions: ['mp4', 'webm', 'mov', 'm4v', 'mkv'] }]
 // What a person can change per scene type. [key, label, kind, options]
 const FIELDS = {
   title: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['align', 'Alignment', 'pick', ['center', 'left']]],
@@ -1030,7 +1277,8 @@ const FIELDS = {
   code: [['headline', 'Headline', 'area'], ['text', 'Supporting line'], ['title', 'Window title'], ['code', 'Code or terminal lines', 'code']],
   photo: [['image', 'Picture', 'image'], ['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area']],
   gallery: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area']],
-  outro: [['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['cta', 'Button'], ['url', 'Link']]
+  outro: [['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['cta', 'Button'], ['url', 'Link']],
+  screen: [['clip', 'Recording', 'clip'], ['step', 'Step label'], ['headline', 'Headline', 'area'], ['text', 'Caption', 'area'], ['url', 'Address bar'], ['frame', 'Device', 'pick', ['browser', 'phone', 'none']], ['trim', 'Trim', 'trim'], ['speed', 'Speed', 'number'], ['crop', 'Crop', 'crop'], ['zoom', 'Camera zoom', 'zoom']]
 }
 const BLANK = {
   title: { type: 'title', headline: 'Your headline' }, statement: { type: 'statement', headline: 'One clear *idea*' },
@@ -1388,6 +1636,33 @@ function Editor({ ctx, data, qc, notify, onBack }) {
     const path = await ctx.os.pickOpenPath({ title: 'Choose a screenshot or picture', filters: IMAGE_FILTERS })
     if (path) update({ [key]: path })
   }
+  const pickClip = async () => {
+    const path = await ctx.os.pickOpenPath({ title: 'Choose a screen recording or video clip', filters: CLIP_FILTERS })
+    if (path) update({ clip: path })
+  }
+  const addScreen = async () => {
+    const path = await ctx.os.pickOpenPath({ title: 'Choose a screen recording or video clip', filters: CLIP_FILTERS })
+    if (!path) return
+    const made = await edit([{ op: 'add', scene: { type: 'screen', clip: path, headline: 'Screen recording' }, at: index + 2 }])
+    if (made) { const sc = made.scenes[index + 1]; setSel(sc.id); setTime(IdeaCut.starts(made)[index + 1]) }
+  }
+  const setCrop = (key, raw) => {
+    if (raw !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 1)) return
+    const crop = { x: 0, y: 0, w: 1, h: 1, ...(scene.crop || {}) }
+    if (raw === '') crop[key] = key === 'w' || key === 'h' ? 1 : 0; else crop[key] = Number(raw)
+    update({ crop: Object.keys(crop).length ? crop : null })
+  }
+  const setTrim = (key, raw) => {
+    if (raw !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0)) return
+    const trim = { ...(scene.trim || {}) }
+    if (raw === '') delete trim[key]; else trim[key] = Number(raw)
+    update({ trim: Object.keys(trim).length ? trim : null })
+  }
+  const setSpeed = raw => {
+    const n = Number(raw)
+    if (raw !== '' && Number.isFinite(n) && n >= 0.25 && n <= 4) update({ speed: n })
+    else if (raw === '') update({ speed: null })
+  }
   const remove = async () => { const next = project.scenes[index + 1] || project.scenes[index - 1]; const made = await edit([{ op: 'remove', scene: scene.id }]); if (made && next) setSel(next.id) }
   const duplicate = () => { const copy = { ...scene }; delete copy.id; edit([{ op: 'add', scene: copy, at: index + 2 }]) }
   // The editor never asks for a change on its own surface: it hands the exact
@@ -1426,6 +1701,7 @@ function Editor({ ctx, data, qc, notify, onBack }) {
         h('div', { className: 'icx-add' },
           h('span', { className: 'icx-lbl', style: { width: '100%' } }, 'Add a scene after this one'),
           h('button', { type: 'button', className: 'icx-chip', disabled: busy, onClick: addShowcase }, 'Screenshot…'),
+          h('button', { type: 'button', className: 'icx-chip', disabled: busy, onClick: addScreen }, 'Screen recording…'),
           Object.keys(BLANK).map(type => h('button', { key: type, type: 'button', className: 'icx-chip', disabled: busy, onClick: () => addScene(type) }, TYPE_LABEL[type])))),
       h('div', { className: 'icx-mid' },
         h('div', { className: 'icx-stage' }, h(Player, { project, assets, stamp, time })),
@@ -1438,17 +1714,35 @@ function Editor({ ctx, data, qc, notify, onBack }) {
           h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'scene', onClick: () => setTab('scene') }, `Scene ${index + 1}`),
           h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'style', onClick: () => setTab('style') }, 'Look & sound')),
         tab === 'scene'
-          ? h(SceneForm, { key: scene.id, project, scene, index, fields, assets, busy, update, pickImage, edit, remove, duplicate })
+          ? h(SceneForm, { key: scene.id, project, scene, index, fields, assets, busy, update, pickImage, pickClip, setTrim, setSpeed, setCrop, edit, remove, duplicate })
           : h(StyleForm, { ctx, project, edit, busy }))))
 }
 
-function SceneForm({ project, scene, index, fields, assets, busy, update, pickImage, edit, remove, duplicate }) {
+function SceneForm({ project, scene, index, fields, assets, busy, update, pickImage, pickClip, setTrim, setSpeed, setCrop, edit, remove, duplicate }) {
   const count = project.scenes.length
   return h(Fragment, null,
     fields.map(([key, label, kind, options]) => {
       if (kind === 'image') return h(Field, { key, label },
         h('div', { className: 'icx-thumb', style: { backgroundImage: assets[scene[key]] ? `url(${assets[scene[key]]})` : 'none' } }),
         h(Btn, { disabled: busy, onClick: e => { e.preventDefault(); pickImage(key) } }, 'Replace picture…'))
+      if (kind === 'clip') return h(Field, { key, label },
+        h('p', { className: 'icx-hint', style: { marginBottom: 7, overflowWrap: 'anywhere' } }, scene.clip || 'No clip selected'),
+        h(Btn, { disabled: busy, onClick: e => { e.preventDefault(); pickClip() } }, scene.clip ? 'Replace clip…' : 'Choose clip…'))
+      if (kind === 'trim') return h(Fragment, { key },
+        h('div', { className: 'icx-two' },
+          h(Field, { label: 'Start (seconds)' }, h(Commit, { value: scene.trim?.start == null ? '' : String(scene.trim.start), type: 'number', min: 0, step: 0.1, placeholder: '0', disabled: busy, onCommit: v => setTrim('start', v) })),
+          h(Field, { label: 'End (seconds)' }, h(Commit, { value: scene.trim?.end == null ? '' : String(scene.trim.end), type: 'number', min: 0.5, step: 0.1, placeholder: 'Clip end', disabled: busy, onCommit: v => setTrim('end', v) }))))
+      if (kind === 'number') return h(Field, { key, label }, h(Commit, { value: scene.speed == null ? '1' : String(scene.speed), type: 'number', min: 0.25, max: 4, step: 0.05, disabled: busy, onCommit: setSpeed }))
+      if (kind === 'crop') return h(Fragment, { key },
+        h('div', { className: 'icx-sec', style: { marginTop: 4 } }, label + ' · fractions 0–1'),
+        h('div', { className: 'icx-two' }, ['x', 'y', 'w', 'h'].map(k => h(Field, { key: k, label: ({ x: 'Left', y: 'Top', w: 'Width', h: 'Height' })[k] },
+          h(Commit, { value: scene.crop?.[k] == null ? '' : String(scene.crop[k]), type: 'number', min: 0, max: 1, step: 0.01, placeholder: k === 'w' || k === 'h' ? '1' : '0', disabled: busy, onCommit: v => setCrop(k, v) })))))
+      if (kind === 'zoom') return h(Fragment, { key },
+        h(Field, { label: 'Camera zoom' }, h('select', { className: 'icx-sel', value: scene.zoom == null ? 'auto' : String(scene.zoom), disabled: busy, onChange: e => {
+          const v = e.target.value
+          update({ zoom: v === 'auto' ? null : v === 'off' ? 'off' : Number(v) })
+        } }, h('option', { value: 'auto' }, 'Automatic'), h('option', { value: 'off' }, 'Off'),
+          [1, 1.25, 1.5, 1.75, 2, 2.5, 3].map(n => h('option', { key: n, value: String(n) }, `${n}×`)))))
       if (kind === 'pick') return h(Field, { key, label }, h('select', { className: 'icx-sel', value: scene[key] || '', disabled: busy, onChange: e => update({ [key]: e.target.value || null }) },
         h('option', { value: '' }, 'Automatic'), options.map(o => h('option', { key: o, value: o }, o[0].toUpperCase() + o.slice(1)))))
       if (kind === 'items') return h(Items, { key, label, keys: options, items: scene.items || [], busy, onChange: items => update({ items }) })

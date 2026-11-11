@@ -9,8 +9,9 @@
 const rpc = (name, params = {}) => host.request(`plugin.ideacut.${name}`, params)
 const THEME_NAMES = Object.keys(IdeaCut.THEMES)
 const RATIOS = [['16:9', 'Landscape'], ['9:16', 'Vertical'], ['1:1', 'Square'], ['4:5', 'Portrait']]
-const TYPE_LABEL = { title: 'Title', statement: 'Statement', showcase: 'Showcase', features: 'Features', steps: 'Steps', stats: 'Numbers', quote: 'Quote', code: 'Code', photo: 'Photo', gallery: 'Gallery', outro: 'Outro' }
+const TYPE_LABEL = { title: 'Title', statement: 'Statement', showcase: 'Showcase', features: 'Features', steps: 'Steps', stats: 'Numbers', quote: 'Quote', code: 'Code', photo: 'Photo', gallery: 'Gallery', outro: 'Outro', screen: 'Screen recording' }
 const IMAGE_FILTERS = [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }]
+const CLIP_FILTERS = [{ name: 'Video clips', extensions: ['mp4', 'webm', 'mov', 'm4v', 'mkv'] }]
 // What a person can change per scene type. [key, label, kind, options]
 const FIELDS = {
   title: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['align', 'Alignment', 'pick', ['center', 'left']]],
@@ -23,7 +24,8 @@ const FIELDS = {
   code: [['headline', 'Headline', 'area'], ['text', 'Supporting line'], ['title', 'Window title'], ['code', 'Code or terminal lines', 'code']],
   photo: [['image', 'Picture', 'image'], ['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area']],
   gallery: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area']],
-  outro: [['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['cta', 'Button'], ['url', 'Link']]
+  outro: [['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['cta', 'Button'], ['url', 'Link']],
+  screen: [['clip', 'Recording', 'clip'], ['step', 'Step label'], ['headline', 'Headline', 'area'], ['text', 'Caption', 'area'], ['url', 'Address bar'], ['frame', 'Device', 'pick', ['browser', 'phone', 'none']], ['trim', 'Trim', 'trim'], ['speed', 'Speed', 'number'], ['crop', 'Crop', 'crop'], ['zoom', 'Camera zoom', 'zoom']]
 }
 const BLANK = {
   title: { type: 'title', headline: 'Your headline' }, statement: { type: 'statement', headline: 'One clear *idea*' },
@@ -381,6 +383,33 @@ function Editor({ ctx, data, qc, notify, onBack }) {
     const path = await ctx.os.pickOpenPath({ title: 'Choose a screenshot or picture', filters: IMAGE_FILTERS })
     if (path) update({ [key]: path })
   }
+  const pickClip = async () => {
+    const path = await ctx.os.pickOpenPath({ title: 'Choose a screen recording or video clip', filters: CLIP_FILTERS })
+    if (path) update({ clip: path })
+  }
+  const addScreen = async () => {
+    const path = await ctx.os.pickOpenPath({ title: 'Choose a screen recording or video clip', filters: CLIP_FILTERS })
+    if (!path) return
+    const made = await edit([{ op: 'add', scene: { type: 'screen', clip: path, headline: 'Screen recording' }, at: index + 2 }])
+    if (made) { const sc = made.scenes[index + 1]; setSel(sc.id); setTime(IdeaCut.starts(made)[index + 1]) }
+  }
+  const setCrop = (key, raw) => {
+    if (raw !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 1)) return
+    const crop = { x: 0, y: 0, w: 1, h: 1, ...(scene.crop || {}) }
+    if (raw === '') crop[key] = key === 'w' || key === 'h' ? 1 : 0; else crop[key] = Number(raw)
+    update({ crop: Object.keys(crop).length ? crop : null })
+  }
+  const setTrim = (key, raw) => {
+    if (raw !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0)) return
+    const trim = { ...(scene.trim || {}) }
+    if (raw === '') delete trim[key]; else trim[key] = Number(raw)
+    update({ trim: Object.keys(trim).length ? trim : null })
+  }
+  const setSpeed = raw => {
+    const n = Number(raw)
+    if (raw !== '' && Number.isFinite(n) && n >= 0.25 && n <= 4) update({ speed: n })
+    else if (raw === '') update({ speed: null })
+  }
   const remove = async () => { const next = project.scenes[index + 1] || project.scenes[index - 1]; const made = await edit([{ op: 'remove', scene: scene.id }]); if (made && next) setSel(next.id) }
   const duplicate = () => { const copy = { ...scene }; delete copy.id; edit([{ op: 'add', scene: copy, at: index + 2 }]) }
   // The editor never asks for a change on its own surface: it hands the exact
@@ -419,6 +448,7 @@ function Editor({ ctx, data, qc, notify, onBack }) {
         h('div', { className: 'icx-add' },
           h('span', { className: 'icx-lbl', style: { width: '100%' } }, 'Add a scene after this one'),
           h('button', { type: 'button', className: 'icx-chip', disabled: busy, onClick: addShowcase }, 'Screenshot…'),
+          h('button', { type: 'button', className: 'icx-chip', disabled: busy, onClick: addScreen }, 'Screen recording…'),
           Object.keys(BLANK).map(type => h('button', { key: type, type: 'button', className: 'icx-chip', disabled: busy, onClick: () => addScene(type) }, TYPE_LABEL[type])))),
       h('div', { className: 'icx-mid' },
         h('div', { className: 'icx-stage' }, h(Player, { project, assets, stamp, time })),
@@ -431,17 +461,35 @@ function Editor({ ctx, data, qc, notify, onBack }) {
           h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'scene', onClick: () => setTab('scene') }, `Scene ${index + 1}`),
           h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'style', onClick: () => setTab('style') }, 'Look & sound')),
         tab === 'scene'
-          ? h(SceneForm, { key: scene.id, project, scene, index, fields, assets, busy, update, pickImage, edit, remove, duplicate })
+          ? h(SceneForm, { key: scene.id, project, scene, index, fields, assets, busy, update, pickImage, pickClip, setTrim, setSpeed, setCrop, edit, remove, duplicate })
           : h(StyleForm, { ctx, project, edit, busy }))))
 }
 
-function SceneForm({ project, scene, index, fields, assets, busy, update, pickImage, edit, remove, duplicate }) {
+function SceneForm({ project, scene, index, fields, assets, busy, update, pickImage, pickClip, setTrim, setSpeed, setCrop, edit, remove, duplicate }) {
   const count = project.scenes.length
   return h(Fragment, null,
     fields.map(([key, label, kind, options]) => {
       if (kind === 'image') return h(Field, { key, label },
         h('div', { className: 'icx-thumb', style: { backgroundImage: assets[scene[key]] ? `url(${assets[scene[key]]})` : 'none' } }),
         h(Btn, { disabled: busy, onClick: e => { e.preventDefault(); pickImage(key) } }, 'Replace picture…'))
+      if (kind === 'clip') return h(Field, { key, label },
+        h('p', { className: 'icx-hint', style: { marginBottom: 7, overflowWrap: 'anywhere' } }, scene.clip || 'No clip selected'),
+        h(Btn, { disabled: busy, onClick: e => { e.preventDefault(); pickClip() } }, scene.clip ? 'Replace clip…' : 'Choose clip…'))
+      if (kind === 'trim') return h(Fragment, { key },
+        h('div', { className: 'icx-two' },
+          h(Field, { label: 'Start (seconds)' }, h(Commit, { value: scene.trim?.start == null ? '' : String(scene.trim.start), type: 'number', min: 0, step: 0.1, placeholder: '0', disabled: busy, onCommit: v => setTrim('start', v) })),
+          h(Field, { label: 'End (seconds)' }, h(Commit, { value: scene.trim?.end == null ? '' : String(scene.trim.end), type: 'number', min: 0.5, step: 0.1, placeholder: 'Clip end', disabled: busy, onCommit: v => setTrim('end', v) }))))
+      if (kind === 'number') return h(Field, { key, label }, h(Commit, { value: scene.speed == null ? '1' : String(scene.speed), type: 'number', min: 0.25, max: 4, step: 0.05, disabled: busy, onCommit: setSpeed }))
+      if (kind === 'crop') return h(Fragment, { key },
+        h('div', { className: 'icx-sec', style: { marginTop: 4 } }, label + ' · fractions 0–1'),
+        h('div', { className: 'icx-two' }, ['x', 'y', 'w', 'h'].map(k => h(Field, { key: k, label: ({ x: 'Left', y: 'Top', w: 'Width', h: 'Height' })[k] },
+          h(Commit, { value: scene.crop?.[k] == null ? '' : String(scene.crop[k]), type: 'number', min: 0, max: 1, step: 0.01, placeholder: k === 'w' || k === 'h' ? '1' : '0', disabled: busy, onCommit: v => setCrop(k, v) })))))
+      if (kind === 'zoom') return h(Fragment, { key },
+        h(Field, { label: 'Camera zoom' }, h('select', { className: 'icx-sel', value: scene.zoom == null ? 'auto' : String(scene.zoom), disabled: busy, onChange: e => {
+          const v = e.target.value
+          update({ zoom: v === 'auto' ? null : v === 'off' ? 'off' : Number(v) })
+        } }, h('option', { value: 'auto' }, 'Automatic'), h('option', { value: 'off' }, 'Off'),
+          [1, 1.25, 1.5, 1.75, 2, 2.5, 3].map(n => h('option', { key: n, value: String(n) }, `${n}×`)))))
       if (kind === 'pick') return h(Field, { key, label }, h('select', { className: 'icx-sel', value: scene[key] || '', disabled: busy, onChange: e => update({ [key]: e.target.value || null }) },
         h('option', { value: '' }, 'Automatic'), options.map(o => h('option', { key: o, value: o }, o[0].toUpperCase() + o.slice(1)))))
       if (kind === 'items') return h(Items, { key, label, keys: options, items: scene.items || [], busy, onChange: items => update({ items }) })

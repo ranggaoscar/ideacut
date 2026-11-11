@@ -51,7 +51,7 @@ def ffmpeg_path():
 
 
 @contextmanager
-def chromium(proxy=None):
+def chromium(proxy=None, device_scale=None):
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -60,7 +60,8 @@ def chromium(proxy=None):
         options = {} if proxy is None else {'proxy': {'server': f'http://127.0.0.1:{proxy.port}', 'bypass': ''}}
         browser = pw.chromium.launch(executable_path=browser_path(), headless=True, chromium_sandbox=True, **options, args=[
             '--hide-scrollbars', '--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none',
-            '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling'])
+            '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling']
+            + ([f'--force-device-scale-factor={device_scale}'] if device_scale else []))
         try:
             yield browser
         finally:
@@ -76,7 +77,44 @@ def stage_html(project, assets):
             f'<script>const data={payload};const root=document.getElementById("root");'
             'window.__errors=[];const player=IdeaCut.mount(root,data.project,{assets:data.assets,fit:false,'
             'onError:(e,i)=>window.__errors.push("scene "+(i+1)+": "+e.message)});'
-            'window.__ready=player.ready;window.__seek=t=>{player.seek(t);return true};</script></body></html>')
+            'window.__ready=player.ready;window.__seek=t=>{player.seek(t);return player.settle()};</script></body></html>')
+
+
+def clip_frames(clip, out_dir, start=0.0, end=None, width=None):
+    """Decode a clip into numbered JPEGs (000001.jpg = frame 0) so the stage can show exact frames."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    first = max(0, int(math.floor(start * FPS)))
+    command = [ffmpeg_path(), '-hide_banner', '-loglevel', 'error', '-y']
+    if first:
+        command += ['-ss', f'{first / FPS:.4f}']
+    command += ['-i', str(clip)]
+    if end is not None:
+        command += ['-t', f'{max(0.1, end - first / FPS + 0.1):.4f}']
+    vf = 'fps=30' + (f',scale={width}:-2:flags=lanczos' if width else '')
+    command += ['-vf', vf, '-q:v', '2', '-start_number', str(first + 1), str(out_dir / '%06d.jpg')]
+    subprocess.run(command, check=True, timeout=600, capture_output=True)
+    frames = sorted(out_dir.glob('*.jpg'))
+    if not frames:
+        raise RuntimeError(f'{Path(clip).name}: no frames could be decoded')
+    return {'base': out_dir.as_uri() + '/', 'count': int(frames[-1].stem)}
+
+
+def stage_clips(project, assets_dir, workdir):
+    """Frame sequences for every clip a screen scene uses (only the trimmed span is decoded)."""
+    from . import model
+    spans = {}
+    meta = project.get('assets', {})
+    for scene in project['scenes']:
+        name = scene.get('clip') if scene['type'] == 'screen' else None
+        if not name or not (Path(assets_dir) / name).is_file():
+            continue
+        start, end = model.clip_span(scene, meta.get(name))
+        end = min(end, start + scene['duration'] * scene.get('speed', 1.0) + 0.2)
+        a, b = spans.get(name, (start, end))
+        spans[name] = (min(a, start), max(b, end))
+    return {name: clip_frames(Path(assets_dir) / name, Path(workdir) / ('clip-' + str(i)), a, b)
+            for i, (name, (a, b)) in enumerate(spans.items())}
 
 
 @contextmanager
@@ -84,13 +122,16 @@ def stage(browser, project, assets_dir, scale=1.0):
     """A page showing the project at its native canvas size, ready for seek()."""
     width, height = SIZES[project['ratio']]
     assets_dir = Path(assets_dir).resolve()
-    assets = {name: (assets_dir / name).as_uri() for name in project.get('assets', {}) if (assets_dir / name).is_file()}
+    meta = project.get('assets', {})
+    assets = {name: (assets_dir / name).as_uri() for name in meta
+              if (assets_dir / name).is_file() and meta[name].get('kind') != 'clip'}
     workdir = Path(tempfile.mkdtemp(prefix='ideacut-stage-'))
     context = browser.new_context(viewport={'width': width, 'height': height}, device_scale_factor=scale)
     try:
+        assets.update(stage_clips(project, assets_dir, workdir))
         page_file = workdir / 'stage.html'
         page_file.write_text(stage_html(project, assets), encoding='utf-8')
-        allowed = (page_file.as_uri(), assets_dir.as_uri() + '/')
+        allowed = (page_file.as_uri(), assets_dir.as_uri() + '/', workdir.as_uri() + '/')
 
         def guard(route):
             # The stage only ever needs its own file and the project's images.
