@@ -1,0 +1,21 @@
+name: ideacut
+version: 1.1.0
+description: "IDEA CUT — turn any idea, website or product into a polished video by talking to Hermes."
+manifest_version: 2
+api_version: 1
+author:
+  name: ROCK
+license: MIT
+tags: [video, motion, presentation, tutorial, desktop]
+python_dependencies:
+  - "Pillow>=10,<14"
+  - "numpy>=1.24,<3"
+  - "playwright>=1.40,<2"
+
+provides_tools:
+  - ideacut_create
+  - ideacut_edit
+  - ideacut_get
+  - ideacut_capture
+  - ideacut_preview
+  - ideacut_export
