@@ -1,7 +1,22 @@
+<p align="center"><img src="assets/brand/covers/readme-hero.png" alt="IDEA CUT — Turn conversations into cinematic videos" width="100%"></p>
+
 # IDEA CUT
 
-**Turn any idea, website or product into a polished video — by talking to Hermes.**
-A Hermes plugin (agent tools + a Desktop page) · Created by **ROCK** · MIT
+**The creative video studio inside Hermes.**
+
+Turn conversations into cinematic videos. Create tutorials, product demos and presentations from chat, screenshots and screen recordings — then refine them by hand.
+
+Created by **ROCK** · MIT · v1.2
+
+## A look inside
+
+![Gallery](assets/brand/screenshots/01-gallery.png)
+![Studio](assets/brand/screenshots/02-studio.png)
+Gallery and Studio images are native v1.1 captures of the retained workspace, not screenshots of new v1.2 clip controls.
+
+![Real screen recording output](assets/brand/screenshots/03-export.png)
+Actual v1.2 demo output. [Brand assets](assets/brand/) · [Installation](docs/INSTALL.md)
+
 
 **Status: v1.2.0 — AI video and tutorial studio.** Real browser recordings and editable video scenes join the gallery, image scenes, narration, music and Full HD export. Real-clip playback and recording/export have been exercised; integrated v1.2 native Desktop click-through remains unverified. Voice-over uses an internal Hermes TTS import.
 Read [Known limits](#known-limits) before relying on it. See

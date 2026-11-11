@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="IDEA CUT App Icon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#151923"/>
+      <stop offset=".55" stop-color="#0C0F16"/>
+      <stop offset="1" stop-color="#07090D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".28" cy=".22" r=".72">
+      <stop offset="0" stop-color="#F4C44E" stop-opacity=".16"/>
+      <stop offset=".55" stop-color="#56B4E9" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".22"/>
+      <stop offset=".4" stop-color="#FFFFFF" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#F4C44E" stop-opacity=".14"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE07D"/>
+      <stop offset=".5" stop-color="#F4C44E"/>
+      <stop offset="1" stop-color="#E0A326"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#glow)"/>
+  <rect x="3" y="3" width="506" height="506" rx="113" stroke="url(#rim)" stroke-width="6"/>
+  <!-- Subtle inner gate grid hairline -->
+  <rect x="64" y="64" width="384" height="384" rx="54" stroke="#F5F3EC" stroke-opacity=".05" stroke-width="2"/>
+  <g transform="translate(48 48) scale(13)">
+    <path d="M4.5 11V7.2A2.7 2.7 0 0 1 7.2 4.5H11" stroke="#F5F3EC" stroke-width="2.15" stroke-linecap="round"/>
+    <path d="M21 4.5h3.8a2.7 2.7 0 0 1 2.7 2.7V11" stroke="#F5F3EC" stroke-width="2.15" stroke-linecap="round" stroke-opacity=".45"/>
+    <path d="M27.5 21v3.8a2.7 2.7 0 0 1-2.7 2.7H21" stroke="#F5F3EC" stroke-width="2.15" stroke-linecap="round"/>
+    <path d="M11 27.5H7.2a2.7 2.7 0 0 1-2.7-2.7V21" stroke="#F5F3EC" stroke-width="2.15" stroke-linecap="round"/>
+    <path d="M12.2 9.8c0-.66.72-1.06 1.29-.72l8.9 5.34L12.2 18.2V9.8Z" fill="url(#gold)"/>
+    <path d="M12.2 20.35 23.45 16.2c.54.34.54 1.12 0 1.46l-9.96 6.26c-.57.35-1.29-.05-1.29-.72v-2.85Z" fill="#F5F3EC"/>
+    <circle cx="25.2" cy="6.8" r="1.75" fill="#56B4E9"/>
+  </g>
+</svg>
