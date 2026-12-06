@@ -24,6 +24,9 @@ const IdeaCut = (() => {
     cloud: { mode: 'light', bg: '#f4f6fb', surface: '#ffffff', text: '#0c1222', muted: '#5b6680', accent: '#2f5bff', accent2: '#8a3cff', display: SANS }
   }
   const TRANSITIONS = ['fade', 'slide', 'zoom', 'wipe', 'none']
+  const CAPTION_STYLES = ['off', 'clean', 'bold-pop', 'karaoke']
+  const MUSIC_MOODS = ['tech-launch', 'lofi-tutorial', 'hype-trend', 'cinematic', 'upbeat-short', 'minimal-corp']
+  const VOICE_PRESETS = ['id-female-natural', 'id-male-casual', 'id-pro-narrator', 'id-energetic', 'en-founder', 'en-energetic', 'en-studio-female', 'en-casual-female']
   const ICONS = {
     sparkles: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z',
     bolt: 'M13 2 4 14h7l-1 8 9-12h-7z', shield: 'M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z',
@@ -200,7 +203,22 @@ const IdeaCut = (() => {
 .icp-brand{position:absolute;left:64u;top:54u;font-size:26u;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:14u;color:var(--text);opacity:.86}
 .icp-brand i{width:14u;height:14u;border-radius:4u;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 .icp-bar{position:absolute;left:0;bottom:0;height:5u;width:100%;transform-origin:0 50%;background:linear-gradient(90deg,var(--accent),var(--accent2));opacity:.9}
-.icp-cap{position:absolute;left:50%;bottom:76u;max-width:78%;transform:translateX(-50%);padding:16u 30u;border-radius:18u;background:rgba(8,10,16,.72);color:#fff;font-size:35u;font-weight:520;line-height:1.3;text-align:center;letter-spacing:-.005em}
+.icp-cap{position:absolute;left:50%;bottom:38u;max-width:78%;transform:translateX(-50%);padding:13u 28u;border-radius:16u;background:rgba(8,10,16,.8);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:32u;font-weight:560;line-height:1.3;text-align:center;letter-spacing:-.005em;z-index:20;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:8u 12u}
+.icp-cw{display:inline-block;transition:none;will-change:transform,opacity,color}
+.icp-cap[data-style=clean] .icp-cw[data-st=next]{color:rgba(255,255,255,.64)}
+.icp-cap[data-style=clean] .icp-cw[data-st=now]{color:#fff;text-shadow:0 0 18u var(--accentGlow)}
+.icp-cap[data-style=bold-pop]{background:transparent;border:0;padding:8u 16u;font-family:var(--display);font-size:52u;font-weight:850;letter-spacing:-.015em;line-height:1.22;gap:12u 24u;text-transform:uppercase}
+.icp-cap[data-style=bold-pop] .icp-cw{color:#fff;-webkit-text-stroke:3u rgba(6,8,14,.92);paint-order:stroke fill;text-shadow:0 6u 22u rgba(0,0,0,.78);padding:0 3u}
+.icp-cap[data-style=bold-pop] .icp-cw[data-st=next]{color:rgba(255,255,255,.78)}
+.icp-cap[data-style=bold-pop] .icp-cw[data-st=now]{color:var(--accent);transform:scale(1.1) translateY(-4u);text-shadow:0 8u 28u rgba(0,0,0,.88)}
+.icp-cap[data-style=karaoke]{background:rgba(8,10,16,.84);border:1px solid rgba(255,255,255,.14);padding:14u 24u;border-radius:20u;font-size:40u;font-weight:700;gap:6u 8u}
+.icp-cap[data-style=karaoke] .icp-cw{padding:4u 12u;border-radius:11u;color:#fff}
+.icp-cap[data-style=karaoke] .icp-cw[data-st=next]{color:rgba(255,255,255,.52)}
+.icp-cap[data-style=karaoke] .icp-cw[data-st=now]{background:var(--accent);color:var(--onAccent);transform:scale(1.06);box-shadow:0 6u 22u var(--accentGlow)}
+.icp[data-ratio="9:16"] .icp-cap{bottom:270u;max-width:82%;left:50%}
+.icp[data-ratio="9:16"] .icp-cap[data-style=bold-pop]{font-size:54u}
+.icp[data-ratio="4:5"] .icp-cap{bottom:150u;max-width:84%}
+.icp[data-ratio="1:1"] .icp-cap{bottom:108u;max-width:84%}
 .icp-wipe{position:absolute;top:-10%;left:0;width:130%;height:120%;background:linear-gradient(100deg,var(--accent2),var(--accent));display:none}
 
 /* title + outro */
@@ -228,13 +246,21 @@ const IdeaCut = (() => {
 .icp-step:before{content:"";width:42u;height:2px;background:var(--accent)}
 .icp-stage3d{position:absolute;perspective:2600u;perspective-origin:50% 45%}
 .icp-glow{position:absolute;inset:-18%;background:radial-gradient(closest-side,var(--accentGlow),transparent 72%);opacity:.9}
-.icp-frame{position:absolute;inset:0;border-radius:22u;background:var(--chrome);box-shadow:0 70u 150u rgba(0,0,0,.55),0 18u 40u rgba(0,0,0,.35),0 0 0 1px var(--line2);overflow:hidden;transform-style:preserve-3d;will-change:transform}
-.icp[data-mode=light] .icp-frame{box-shadow:0 70u 140u rgba(40,34,20,.22),0 14u 34u rgba(40,34,20,.14),0 0 0 1px var(--line2)}
-.icp-chrome{position:absolute;left:0;top:0;right:0;display:flex;align-items:center;gap:11u;padding:0 22u;background:var(--chrome);border-bottom:1px solid var(--line)}
-.icp-chrome i{width:13u;height:13u;border-radius:50%;background:var(--line2)}
+.icp-backdrop{position:absolute;inset:-28u;border-radius:34u;border:1px solid rgba(255,255,255,.12);box-shadow:0 44u 120u rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.16);pointer-events:none}
+.icp-backdrop[data-bg=gradient]{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 42%,var(--surface)),color-mix(in srgb,var(--accent2) 38%,var(--bg)))}
+.icp-backdrop[data-bg=studio]{background:radial-gradient(circle at 22% 18%,rgba(255,255,255,.16),transparent 52%),linear-gradient(145deg,color-mix(in srgb,var(--surface) 88%,#fff),var(--bg))}
+.icp-backdrop[data-bg=sunset]{background:linear-gradient(135deg,#ff6b4a 0%,#c449b8 52%,#2a2468 100%)}
+.icp-backdrop[data-bg=ocean]{background:linear-gradient(135deg,#10b981 0%,#2563eb 55%,#0f172a 100%)}
+.icp-frame{position:absolute;inset:0;border-radius:22u;background:var(--chrome);box-shadow:0 70u 150u rgba(0,0,0,.58),0 22u 48u rgba(0,0,0,.38),0 0 0 1px var(--line2),inset 0 1px 0 rgba(255,255,255,.14);overflow:hidden;transform-style:preserve-3d;will-change:transform}
+.icp[data-mode=light] .icp-frame{box-shadow:0 70u 140u rgba(40,34,20,.24),0 18u 38u rgba(40,34,20,.15),0 0 0 1px var(--line2),inset 0 1px 0 rgba(255,255,255,.7)}
+.icp-frame[data-kind=macos]{border-radius:24u;box-shadow:0 80u 165u rgba(0,0,0,.64),0 26u 54u rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.18),inset 0 1px 0 rgba(255,255,255,.22)}
+.icp-chrome{position:absolute;left:0;top:0;right:0;display:flex;align-items:center;gap:10u;padding:0 22u;background:linear-gradient(180deg,color-mix(in srgb,var(--chrome) 92%,#fff),var(--chrome));border-bottom:1px solid var(--line)}
+.icp-chrome i{width:13u;height:13u;border-radius:50%;background:var(--line2);box-shadow:inset 0 0 0 .8px rgba(0,0,0,.22)}
 .icp-chrome i:nth-child(1){background:#ff5f57}.icp-chrome i:nth-child(2){background:#febc2e}.icp-chrome i:nth-child(3){background:#28c840}
-.icp-chrome span{margin:0 auto;transform:translateX(-36u);min-width:38%;max-width:62%;height:56%;border-radius:10u;background:var(--well);color:var(--muted);font-size:19u;display:flex;align-items:center;justify-content:center;gap:9u;padding:0 22u;white-space:nowrap;overflow:hidden}
-.icp-chrome span svg{width:17u;height:17u;flex:none}
+.icp-chrome .icp-nav{display:inline-flex;align-items:center;gap:8u;margin-left:10u;color:var(--muted);opacity:.65}
+.icp-chrome .icp-nav svg{width:16u;height:16u}
+.icp-chrome span{margin:0 auto;transform:translateX(-46u);min-width:38%;max-width:60%;height:58%;border-radius:10u;background:var(--well);border:1px solid var(--line);color:var(--muted);font-size:18u;display:flex;align-items:center;justify-content:center;gap:8u;padding:0 22u;white-space:nowrap;overflow:hidden}
+.icp-chrome span svg{width:16u;height:16u;flex:none;opacity:.8}
 .icp-view{position:absolute;overflow:hidden;background:var(--well)}
 .icp-shot{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .icp-shot img{display:block;width:100%;height:100%}
@@ -321,6 +347,60 @@ const IdeaCut = (() => {
 .icp-walltext{position:absolute;left:120u;top:0;bottom:0;width:46%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:28u}
 .icp-walltext .icp-p{font-size:36u}
 
+/* broll */
+.icp-broll{position:absolute;inset:0;overflow:hidden;background:#05070c}
+.icp-broll-media{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
+.icp-broll-media>img,.icp-broll-media>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.icp-scrim-subtle{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1) 0,transparent 46%,rgba(0,0,0,.64) 100%)}
+.icp-broll-text{position:absolute;left:104u;right:104u;bottom:140u;color:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:22u;z-index:2}
+.icp-broll-text[data-lifted]{bottom:215u}
+.icp-broll-text .icp-p{color:rgba(255,255,255,.84);font-size:36u;max-width:1180u}
+.icp-broll-text .icp-kicker{color:#fff;border-color:rgba(255,255,255,.28);background:rgba(0,0,0,.32)}
+
+/* news_card */
+.icp-nwrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:86u 100u;gap:26u}
+.icp-ncard{width:100%;max-width:1460u;border-radius:30u;background:var(--card);border:1px solid var(--line2);box-shadow:0 60u 130u rgba(0,0,0,.5),0 14u 34u rgba(0,0,0,.28);overflow:hidden;display:flex;flex-direction:column;will-change:transform,opacity}
+.icp[data-mode=light] .icp-ncard{box-shadow:0 50u 110u rgba(40,34,20,.18),0 12u 28u rgba(40,34,20,.1)}
+.icp-nhead{display:flex;align-items:center;gap:14u;padding:24u 36u;border-bottom:1px solid var(--line);background:var(--glass)}
+.icp-nsrc{display:inline-flex;align-items:center;gap:12u;font-size:25u;font-weight:680;color:var(--text)}
+.icp-nsrc i{width:14u;height:14u;border-radius:50%;background:var(--accent);box-shadow:0 0 0 6u var(--accentSoft)}
+.icp-nbadge{padding:7u 16u;border-radius:999px;background:var(--accent);color:var(--onAccent);font-size:19u;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.icp-ndate{margin-left:auto;font-size:22u;color:var(--muted);font-family:var(--mono)}
+.icp-nbody{display:grid;gap:34u;padding:38u 42u;align-items:center}
+.icp-nbody[data-img]{grid-template-columns:1.05fr 1fr}
+.icp-nshot{position:relative;border-radius:18u;overflow:hidden;border:1px solid var(--line2);background:var(--well);aspect-ratio:16/10}
+.icp-nshot img{width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block;will-change:transform}
+.icp-ncopy{display:flex;flex-direction:column;gap:22u}
+.icp-ncopy .icp-h{font-size:56u;line-height:1.08;letter-spacing:-.028em}
+.icp-nexcerpt{font-size:33u;line-height:1.45;color:var(--muted)}
+.icp-mark{display:inline;padding:3u 8u;margin:-3u -2u;border-radius:8u;color:var(--text);font-weight:640;background-repeat:no-repeat;background-image:linear-gradient(100deg,var(--accentSoft),color-mix(in srgb,var(--accent) 44%,transparent));background-size:0% 100%;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.icp-nfoot{display:flex;align-items:center;gap:12u;padding:18u 36u;border-top:1px solid var(--line);font-family:var(--mono);font-size:21u;color:var(--muted)}
+.icp-nfoot svg{width:20u;height:20u;color:var(--accent);flex:none}
+
+/* split */
+.icp-swrap{position:absolute;inset:0;padding:82u 86u 96u;display:flex;flex-direction:column;gap:32u}
+.icp-shead{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14u}
+.icp-shead .icp-h{font-size:66u}
+.icp-split{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:28u}
+.icp-panel{position:relative;border-radius:26u;overflow:hidden;background:var(--card);border:1px solid var(--line2);box-shadow:0 36u 80u rgba(0,0,0,.38);display:flex;flex-direction:column;justify-content:flex-end;will-change:transform,opacity}
+.icp-pmedia{position:absolute;inset:0;overflow:hidden}
+.icp-pmedia>img,.icp-pmedia>video{width:100%;height:100%;object-fit:cover;display:block;will-change:transform}
+.icp-pmedia-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18) 0,transparent 35%,rgba(0,0,0,.82) 100%)}
+.icp-plabel{position:absolute;left:28u;top:26u;z-index:3;padding:9u 20u;border-radius:999px;background:var(--accent);color:var(--onAccent);font-size:21u;font-weight:720;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 10u 26u rgba(0,0,0,.35)}
+.icp-pcontent{position:relative;z-index:2;padding:38u 36u;display:flex;flex-direction:column;gap:18u}
+.icp-panel[data-visual] .icp-pcontent{color:#fff}
+.icp-panel[data-visual] .icp-pcontent .icp-p{color:rgba(255,255,255,.84)}
+.icp-panel:not([data-visual]){justify-content:center;padding-top:78u}
+.icp-ptitle{font-family:var(--display);font-size:48u;font-weight:680;letter-spacing:-.025em;line-height:1.1}
+.icp-pcontent .icp-p{font-size:29u}
+.icp-pitems{display:grid;gap:18u;margin-top:8u}
+.icp-pitem{display:flex;align-items:baseline;gap:18u;padding:20u 24u;border-radius:18u;background:var(--glass);border:1px solid var(--line2)}
+.icp-pitem b{font-family:var(--display);font-size:48u;font-weight:740;letter-spacing:-.03em;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.icp-pitem div{display:flex;flex-direction:column;gap:4u}
+.icp-pitem strong{font-size:30u;font-weight:640}
+.icp-pitem span{font-size:25u;color:var(--muted)}
+.icp-split-div{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;min-width:74u;height:74u;padding:0 20u;border-radius:999px;background:var(--bg);border:2px solid var(--accent);color:var(--text);font-family:var(--display);font-size:26u;font-weight:780;display:grid;place-items:center;box-shadow:0 16u 40u rgba(0,0,0,.5)}
+
 /* portrait canvas */
 .icp[data-portrait] .icp-pad{padding:150u 70u 130u}
 .icp[data-portrait] .icp-pad>.icp-h{font-size:76u}
@@ -331,9 +411,15 @@ const IdeaCut = (() => {
 .icp[data-portrait] .icp-stat+.icp-stat:before{left:30%;right:30%;top:-35u;bottom:auto;width:auto;height:1px}
 .icp[data-portrait] .icp-quote,.icp[data-portrait] .icp-state{padding:0 8%}
 .icp[data-portrait] .icp-photo-text{left:70u;right:70u;bottom:230u}
+.icp[data-portrait] .icp-broll-text{left:70u;right:70u;bottom:260u}
+.icp[data-portrait] .icp-broll-text[data-lifted]{bottom:540u}
+.icp[data-portrait] .icp-nwrap{padding:120u 56u 450u}
+.icp[data-portrait] .icp-nbody[data-img]{grid-template-columns:1fr}
+.icp[data-portrait] .icp-ncopy .icp-h{font-size:50u}
+.icp[data-portrait] .icp-swrap{padding:110u 56u 475u}
+.icp[data-portrait] .icp-split{grid-template-columns:1fr !important;grid-template-rows:1fr 1fr}
 .icp[data-portrait] .icp-walltext{left:70u;width:auto;right:70u;justify-content:flex-end;padding-bottom:230u}
 .icp[data-portrait] .icp-wallscrim{background:linear-gradient(0deg,var(--bg) 0,var(--bgA) 38%,transparent 70%)}
-.icp[data-portrait] .icp-cap{bottom:250u;max-width:88%}
 `.replace(/(-?\d*\.?\d+)u\b/g, 'calc(var(--u)*$1)')
 
   function ensureCss(doc) {
@@ -446,9 +532,10 @@ const IdeaCut = (() => {
     }
     // frame geometry
     const textH = text && layout === 'center' ? text.offsetHeight + (portrait ? H * 0.085 : H * 0.07) + 40 * u : 0
-    const chromeH = kind === 'browser' ? 58 * u : 0
+    const isWindow = kind === 'browser' || kind === 'macos'
+    const chromeH = isWindow ? 58 * u : 0
     const bezel = kind === 'phone' ? 16 * u : 0
-    const viewAspect = kind === 'phone' ? 9 / 19.5 : kind === 'browser' ? Math.max(imgAspect, portrait ? 4 / 5 : 16 / 10) : clamp(imgAspect, 0.6, 2.4)
+    const viewAspect = kind === 'phone' ? 9 / 19.5 : isWindow ? Math.max(imgAspect, portrait ? 4 / 5 : 16 / 10) : clamp(imgAspect, 0.6, 2.4)
     let availW, availH, cxm, cym
     if (layout === 'center') {
       availW = W * (portrait ? 0.88 : hasText ? 0.66 : 0.8)
@@ -464,10 +551,13 @@ const IdeaCut = (() => {
     const stage = el('div', 'icp-stage3d', root)
     Object.assign(stage.style, { left: cxm - fw / 2 + 'px', top: cym - fh / 2 + 'px', width: fw + 'px', height: fh + 'px' })
     const glow = el('div', 'icp-glow', stage)
+    const bgMode = sc.backdrop && sc.backdrop !== 'auto' ? sc.backdrop : (kind === 'macos' ? 'gradient' : 'none')
+    if (bgMode !== 'none') { const plate = el('div', 'icp-backdrop', stage); plate.dataset.bg = bgMode }
     const frame = el('div', 'icp-frame', stage); frame.dataset.kind = kind
-    if (kind === 'browser') {
+    if (isWindow) {
       const bar = el('div', 'icp-chrome', frame); bar.style.height = chromeH + 'px'
       el('i', '', bar); el('i', '', bar); el('i', '', bar)
+      const nav = el('div', 'icp-nav', bar); svg('M15 6l-6 6 6 6', '', nav); svg('M9 6l6 6-6 6', '', nav)
       const pill = el('span', '', bar); svg(ICONS.lock, '', pill); pill.appendChild(document.createTextNode(sc.url || cx.project.url || cx.project.title || ''))
     }
     if (kind === 'none') frame.style.borderRadius = 26 * u + 'px'
@@ -625,11 +715,15 @@ const IdeaCut = (() => {
       if (h) { h.style.width = '100%'; fit(h, (portrait ? 76 : 60) * u, 36 * u, H * (portrait ? 0.12 : 0.085)) }
       if (body) { body.style.maxWidth = (portrait ? W * 0.84 : 1200 * u) + 'px'; body.style.fontSize = 30 * u + 'px' }
     }
-    const textH = text ? text.offsetHeight + (portrait ? H * 0.07 : H * 0.055) + 34 * u : 0
-    const chromeH = kind === 'browser' ? 50 * u : 0
+    const bgMode = sc.backdrop && sc.backdrop !== 'auto' ? sc.backdrop : (kind === 'macos' ? 'gradient' : 'none')
+    const platePad = bgMode !== 'none' ? 32 * u : 0
+    const capClear = !portrait && captionStyle(cx.project) !== 'off' ? 68 * u : 0
+    const textH = text ? text.offsetHeight + (portrait ? H * 0.07 : H * 0.048) + 32 * u + platePad : platePad
+    const isWindow = kind === 'browser' || kind === 'macos'
+    const chromeH = isWindow ? 50 * u : 0
     const bezel = kind === 'phone' ? 16 * u : 0
-    const availW = W * (portrait ? 0.9 : hasText ? 0.8 : 0.875)
-    const availH = H - textH - H * (hasText ? 0.065 : 0.11)
+    const availW = W * (portrait ? 0.9 : hasText ? 0.78 : 0.855) - platePad * 2
+    const availH = H - textH - H * (hasText ? 0.055 : 0.09) - platePad - capClear
     let vw = availW - bezel * 2, vh = vw / aspect
     if (vh + chromeH + bezel * 2 > availH) { vh = availH - chromeH - bezel * 2; vw = vh * aspect }
     const fw = vw + bezel * 2, fh = vh + chromeH + bezel * 2
@@ -637,11 +731,13 @@ const IdeaCut = (() => {
     const stage = el('div', 'icp-stage3d', root)
     Object.assign(stage.style, { left: W / 2 - fw / 2 + 'px', top: cym - fh / 2 + 'px', width: fw + 'px', height: fh + 'px' })
     const glow = el('div', 'icp-glow', stage)
+    if (bgMode !== 'none') { const plate = el('div', 'icp-backdrop', stage); plate.dataset.bg = bgMode }
     const frame = el('div', 'icp-frame', stage); frame.dataset.kind = kind
     let pillText = null
-    if (kind === 'browser') {
+    if (isWindow) {
       const bar = el('div', 'icp-chrome', frame); bar.style.height = chromeH + 'px'
       el('i', '', bar); el('i', '', bar); el('i', '', bar)
+      const nav = el('div', 'icp-nav', bar); svg('M15 6l-6 6 6 6', '', nav); svg('M9 6l6 6-6 6', '', nav)
       const pill = el('span', '', bar); svg(ICONS.lock, '', pill)
       pillText = document.createTextNode(shortUrl(sc.url || (log && log.url) || cx.project.url || cx.project.title || ''))
       pill.appendChild(pillText)
@@ -779,6 +875,7 @@ const IdeaCut = (() => {
   B.features = (root, sc, cx) => {
     const { u, portrait } = cx
     const pad = el('div', 'icp-pad', root)
+    if (!portrait && captionStyle(cx.project) !== 'off') pad.style.padding = `${92 * u}px ${120 * u}px ${138 * u}px`
     const h = sc.headline ? el('h2', 'icp-h', pad) : null, ws = h ? words(h, sc.headline) : []
     const sub = sc.text ? el('p', 'icp-p', pad, sc.text) : null
     const items = (sc.items || []).slice(0, 6), n = items.length
@@ -860,6 +957,7 @@ const IdeaCut = (() => {
   B.stats = (root, sc, cx) => {
     const { u, portrait } = cx
     const pad = el('div', 'icp-pad', root)
+    if (!portrait && captionStyle(cx.project) !== 'off') pad.style.padding = `${92 * u}px ${120 * u}px ${138 * u}px`
     pad.style.alignItems = 'center'; pad.style.textAlign = 'center'
     const kick = sc.kicker ? el('div', 'icp-kicker', pad) : null
     if (kick) { el('i', '', kick); kick.appendChild(document.createTextNode(sc.kicker)) }
@@ -1069,6 +1167,319 @@ const IdeaCut = (() => {
     }
   }
 
+  /* ---------- kinetic captions helpers ---------- */
+  function captionStyle(project) {
+    const raw = project && project.captions
+    if (!raw || raw === 'off' || raw === 'none') return 'off'
+    if (raw === true || raw === 'on') return 'clean'
+    if (typeof raw === 'object') return captionStyle({ captions: raw.style || (raw.enabled === false ? 'off' : 'clean') })
+    return CAPTION_STYLES.includes(raw) ? raw : 'clean'
+  }
+  function estimateWords(text, dur) {
+    const tokens = String(text || '').replace(/\*/g, '').trim().split(/\s+/).filter(Boolean)
+    if (!tokens.length || dur <= 0) return []
+    const weights = tokens.map(tok => {
+      const al = (tok.match(/[A-Za-z0-9]/g) || []).length
+      let w = Math.max(2, al)
+      if (/[,;:]$/.test(tok)) w += 1.6
+      else if (/[.!?]$/.test(tok)) w += 3.0
+      return w
+    })
+    const totalW = weights.reduce((a, b) => a + b, 0) || 1
+    const pad = Math.min(0.04, dur * 0.05), usable = Math.max(0.02, dur - 2 * pad)
+    let cur = pad
+    return tokens.map((word, i) => {
+      const span = usable * (weights[i] / totalW)
+      const start = r3(cur), end = r3(Math.min(dur, Math.max(start + 0.01, cur + span)))
+      cur += span
+      return { word, start, end }
+    })
+  }
+  function buildCaptionChunks(project, sc, portrait) {
+    const line = sc && sc.narration ? String(sc.narration).trim() : ''
+    if (!line) return []
+    const audioMeta = project && project.narration_audio && project.narration_audio[sc.id]
+    const rawWords = (audioMeta && Array.isArray(audioMeta.words) && audioMeta.words.length)
+      ? audioMeta.words
+      : estimateWords(line, Math.max(0.8, (sc.duration || 3) - 0.7))
+    const offset = (audioMeta && typeof audioMeta.offset === 'number') ? audioMeta.offset : 0.35
+    const shifted = rawWords.map(w => ({ word: String(w.word || ''), start: Number(w.start || 0) + offset, end: Number(w.end || 0) + offset })).filter(w => w.word)
+    const maxWords = portrait ? 4 : 7, maxChars = portrait ? 26 : 46
+    const chunks = []
+    let cur = [], chars = 0
+    for (const w of shifted) {
+      const nextChars = chars + (cur.length ? 1 : 0) + w.word.length
+      if (cur.length && (cur.length >= maxWords || nextChars > maxChars)) {
+        chunks.push({ words: cur, start: cur[0].start, end: cur[cur.length - 1].end })
+        cur = []; chars = 0
+      }
+      cur.push(w); chars += (cur.length > 1 ? 1 : 0) + w.word.length
+      if (/[.!?]$/.test(w.word) && cur.length >= 2) {
+        chunks.push({ words: cur, start: cur[0].start, end: cur[cur.length - 1].end })
+        cur = []; chars = 0
+      }
+    }
+    if (cur.length) chunks.push({ words: cur, start: cur[0].start, end: cur[cur.length - 1].end })
+    return chunks
+  }
+
+  /* ---------- reusable clip/image player helper (broll + split) ---------- */
+  function createMediaDriver(parent, c, imgAsset, holder, cx) {
+    let media = null
+    if (c && c.seq) media = el('img', '', parent)
+    else if (c && c.video) {
+      media = el('video', '', parent)
+      Object.assign(media, { muted: true, playsInline: true, preload: 'metadata', src: c.video, loop: true })
+      media.setAttribute('muted', ''); media.setAttribute('playsinline', '')
+    } else if (imgAsset && imgAsset.url) {
+      media = el('img', '', parent)
+      media.src = imgAsset.url
+      if (holder && holder.position) media.style.objectPosition = holder.position
+    }
+    const length = c ? Math.max(0.5, c.duration || 4) : 0
+    const t0 = c ? Math.min((holder && holder.trim && holder.trim.start) || 0, Math.max(0, length - 0.5)) : 0
+    const t1 = c ? Math.max(t0 + 0.5, Math.min((holder && holder.trim && holder.trim.end) || length, length)) : 0
+    const span = Math.max(0.5, t1 - t0)
+    const speed = (holder && holder.speed) || 1
+    let lastWall = 0, lastCt = -1, idle = null, disposed = false
+    function pauseVideo() {
+      clearTimeout(idle); idle = null
+      if (media && c && c.video) media.pause()
+    }
+    function seek(t) {
+      if (!media || !c) return
+      const ct = t0 + ((Math.max(0, t) * speed) % span)
+      if (c.seq) {
+        const i = clamp(Math.round(ct * c.fps), 0, c.seq.count - 1)
+        if (media.dataset.i !== String(i)) {
+          media.dataset.i = String(i)
+          media.src = c.seq.base + String(i + 1).padStart(6, '0') + '.jpg'
+          if (media.decode) cx.hold(media.decode().catch(() => {}))
+        }
+      } else if (c.video && media.readyState !== undefined) {
+        if (disposed) return
+        try {
+          const now = performance.now(), dc = ct - lastCt, dt = (now - lastWall) / 1000
+          const running = lastCt >= 0 && dc > 0 && dc < 0.3 && dt < 0.3
+          lastWall = now; lastCt = ct
+          if (running) {
+            if (Math.abs(media.currentTime - ct) > 0.3) media.currentTime = ct
+            media.playbackRate = speed
+            if (media.paused) media.play().catch(() => {})
+            clearTimeout(idle); idle = setTimeout(() => { if (!disposed) media.pause() }, 200)
+          } else {
+            media.pause()
+            if (Math.abs(media.currentTime - ct) > 0.03) media.currentTime = ct
+          }
+        } catch (e) { /* not seekable yet */ }
+      }
+    }
+    function dispose() {
+      disposed = true; pauseVideo()
+      if (media && c && c.video) { media.removeAttribute('src'); media.load() }
+    }
+    return { media, seek, pauseVideo, dispose }
+  }
+
+  B.broll = (root, sc, cx) => {
+    const { u, H, portrait } = cx
+    const box = el('div', 'icp-broll', root)
+    const wrap = el('div', 'icp-broll-media', box)
+    const c = sc.clip ? cx.clip(sc.clip) : null
+    const a = !c && sc.image ? cx.asset(sc.image) : null
+    const driver = createMediaDriver(wrap, c, a, sc, cx)
+    const scrim = sc.scrim || 'dark'
+    if (scrim === 'dark') el('div', 'icp-scrim', box)
+    else if (scrim === 'subtle') el('div', 'icp-scrim-subtle', box)
+    const hasText = !!(sc.kicker || sc.headline || sc.text)
+    let kick = null, ws = [], sub = null
+    if (hasText) {
+      const text = el('div', 'icp-broll-text', box)
+      if (captionStyle(cx.project) !== 'off' && sc.narration) text.dataset.lifted = ''
+      if (sc.kicker) { kick = el('div', 'icp-kicker', text); el('i', '', kick); kick.appendChild(document.createTextNode(sc.kicker)) }
+      if (sc.headline) { const h = el('h2', 'icp-h', text); ws = words(h, sc.headline); h.style.width = '100%'; fit(h, (portrait ? 96 : 118) * u, 46 * u, H * 0.3) }
+      if (sc.text) sub = el('p', 'icp-p', text, sc.text)
+    }
+    const motion = sc.motion || 'ken-burns'
+    const update = t => {
+      const q = clamp(t / Math.max(0.5, sc.duration))
+      box.style.opacity = String(r3(seg(t, 0, 0.55, E.out)))
+      driver.seek(t)
+      let s = 1, dx = 0, dy = 0
+      if (motion === 'ken-burns') { s = lerp(1.04, 1.14, E.inOut(q)); dx = lerp(-1.2, 1.2, q); dy = lerp(-0.8, 0.8, q) }
+      else if (motion === 'zoom-in') { s = lerp(1.0, 1.14, E.out(q)) }
+      else if (motion === 'zoom-out') { s = lerp(1.14, 1.01, E.out(q)) }
+      else if (motion === 'drift-left') { s = 1.09; dx = lerp(2.2, -2.2, q) }
+      else if (motion === 'drift-right') { s = 1.09; dx = lerp(-2.2, 2.2, q) }
+      wrap.style.transform = `scale(${r3(s)}) translate3d(${r3(dx)}%,${r3(dy)}%,0)`
+      if (kick) rise(kick, t, 0.25, 22 * u)
+      const done = ws.length ? reveal(ws, t, 0.38, 0.055, 0.9) : 0.45
+      if (sub) rise(sub, t, Math.min(done, 1.3), 26 * u)
+    }
+    update.pauseVideo = driver.pauseVideo
+    update.dispose = driver.dispose
+    return update
+  }
+
+  function renderMarkedText(parent, text, needle) {
+    parent.textContent = ''
+    const marks = []
+    const raw = String(text || '')
+    if (needle && raw.toLowerCase().includes(String(needle).toLowerCase())) {
+      const low = raw.toLowerCase(), nlow = String(needle).toLowerCase()
+      const idx = low.indexOf(nlow), end = idx + nlow.length
+      if (idx > 0) parent.appendChild(document.createTextNode(raw.slice(0, idx)))
+      marks.push(el('span', 'icp-mark', parent, raw.slice(idx, end)))
+      if (end < raw.length) parent.appendChild(document.createTextNode(raw.slice(end)))
+      return marks
+    }
+    if (/\*[^*\n]+\*/.test(raw)) {
+      raw.split(/(\*[^*\n]+\*)/).forEach(part => {
+        if (/^\*[^*]+\*$/.test(part)) marks.push(el('span', 'icp-mark', parent, part.slice(1, -1)))
+        else if (part) parent.appendChild(document.createTextNode(part))
+      })
+      return marks
+    }
+    parent.appendChild(document.createTextNode(raw))
+    return marks
+  }
+
+  B.news_card = (root, sc, cx) => {
+    const { u } = cx
+    const wrap = el('div', 'icp-nwrap', root)
+    const kick = sc.kicker ? el('div', 'icp-kicker', wrap) : null
+    if (kick) { el('i', '', kick); kick.appendChild(document.createTextNode(sc.kicker)) }
+    const card = el('div', 'icp-ncard', wrap)
+    const head = el('div', 'icp-nhead', card)
+    const src = el('div', 'icp-nsrc', head)
+    el('i', '', src)
+    src.appendChild(document.createTextNode(sc.source || shortUrl(sc.url) || cx.project.brand || 'Source'))
+    if (sc.badge) el('span', 'icp-nbadge', head, sc.badge)
+    if (sc.date) el('span', 'icp-ndate', head, sc.date)
+    const imgAsset = sc.image ? cx.asset(sc.image) : null
+    const body = el('div', 'icp-nbody', card)
+    if (imgAsset) body.dataset.img = ''
+    let shotImg = null
+    if (imgAsset) {
+      const shot = el('div', 'icp-nshot', body)
+      shotImg = Object.assign(el('img', '', shot), { src: imgAsset.url })
+    }
+    const copy = el('div', 'icp-ncopy', body)
+    let marks = []
+    const h = sc.headline ? el('h2', 'icp-h', copy) : null
+    if (h) {
+      if (!sc.excerpt && (sc.highlight || /\*[^*\n]+\*/.test(sc.headline))) {
+        marks = marks.concat(renderMarkedText(h, sc.headline, sc.highlight))
+      } else {
+        words(h, sc.headline)
+      }
+    }
+    const ex = sc.excerpt ? el('p', 'icp-nexcerpt', copy) : null
+    if (ex) {
+      marks = marks.concat(renderMarkedText(ex, sc.excerpt, sc.highlight))
+    }
+    if (!marks.length && h && sc.highlight) {
+      marks = marks.concat(renderMarkedText(h, sc.headline, sc.highlight))
+    }
+    const foot = sc.url ? el('div', 'icp-nfoot', card) : null
+    if (foot) { svg(ICONS.link, '', foot); foot.appendChild(document.createTextNode(shortUrl(sc.url))) }
+    return t => {
+      if (kick) rise(kick, t, 0.1, 20 * u)
+      const p = seg(t, 0.12, 1.1)
+      put(card, { o: clamp(t / 0.35), y: (1 - p) * 70 * u, s: lerp(0.94, 1, p) })
+      if (shotImg) {
+        const q = clamp(t / Math.max(1, sc.duration))
+        shotImg.style.transform = `scale(${r3(lerp(1.02, 1.09, q))})`
+      }
+      const sweep = seg(t, 0.85, 0.9, E.inOut)
+      marks.forEach((m, i) => {
+        const mp = seg(t, 0.85 + i * 0.25, 0.85, E.inOut)
+        m.style.backgroundSize = `${r3(mp * 100)}% 100%`
+      })
+      void sweep
+    }
+  }
+
+  B.split = (root, sc, cx) => {
+    const { u, portrait } = cx
+    const wrap = el('div', 'icp-swrap', root)
+    let kick = null, ws = []
+    if (sc.kicker || sc.headline) {
+      const head = el('div', 'icp-shead', wrap)
+      if (sc.kicker) { kick = el('div', 'icp-kicker', head); el('i', '', kick); kick.appendChild(document.createTextNode(sc.kicker)) }
+      if (sc.headline) { const h = el('h2', 'icp-h', head); ws = words(h, sc.headline) }
+    }
+    const grid = el('div', 'icp-split', wrap)
+    if (!portrait && typeof sc.ratio === 'number') {
+      grid.style.gridTemplateColumns = `${r3(sc.ratio)}fr ${r3(1 - sc.ratio)}fr`
+    }
+    const drivers = []
+    const buildPanel = (panel, idx) => {
+      const box = el('div', 'icp-panel', grid)
+      if (panel.accent && /^#[0-9a-f]{6}$/i.test(panel.accent)) {
+        box.style.setProperty('--accent', panel.accent)
+      }
+      const c = panel.clip ? cx.clip(panel.clip) : null
+      const a = !c && panel.image ? cx.asset(panel.image) : null
+      const hasVisual = !!(c || a)
+      let driver = null
+      if (hasVisual) {
+        box.dataset.visual = ''
+        const pm = el('div', 'icp-pmedia', box)
+        driver = createMediaDriver(pm, c, a, panel, cx)
+        drivers.push(driver)
+        el('div', 'icp-pmedia-scrim', box)
+      }
+      if (panel.label) el('div', 'icp-plabel', box, panel.label)
+      const content = el('div', 'icp-pcontent', box)
+      if (panel.title) el('div', 'icp-ptitle', content, panel.title)
+      if (panel.text) el('p', 'icp-p', content, panel.text)
+      const metricNodes = []
+      if (panel.items && panel.items.length) {
+        const list = el('div', 'icp-pitems', content)
+        panel.items.slice(0, 4).forEach(it => {
+          const row = el('div', 'icp-pitem', list)
+          if (it.value) el('b', '', row, it.value)
+          const txt = el('div', '', row)
+          if (it.title || it.label) el('strong', '', txt, it.title || it.label)
+          if (it.text) el('span', '', txt, it.text)
+          metricNodes.push(row)
+        })
+      }
+      return { box, driver, metricNodes, idx }
+    }
+    const p1 = buildPanel(sc.left || {}, 0)
+    const p2 = buildPanel(sc.right || {}, 1)
+    const divEl = sc.divider ? el('div', 'icp-split-div', grid, sc.divider) : null
+
+    const update = t => {
+      if (kick) rise(kick, t, 0.1, 20 * u)
+      if (ws.length) reveal(ws, t, 0.18, 0.055, 0.85)
+      const q = clamp(t / Math.max(0.5, sc.duration))
+      ;[p1, p2].forEach((p, i) => {
+        const at = 0.2 + i * 0.22, ep = seg(t, at, 1.0)
+        const off = (i === 0 ? -1 : 1) * (1 - ep) * 56 * u
+        put(p.box, { o: clamp((t - at) / 0.35), x: portrait ? 0 : off, y: portrait ? off : 0, s: lerp(0.96, 1, ep) })
+        if (p.driver) {
+          p.driver.seek(t)
+          if (p.driver.media) p.driver.media.style.transform = `scale(${r3(lerp(1.02, 1.1, q))})`
+        }
+        p.metricNodes.forEach((row, mi) => {
+          const mat = at + 0.35 + mi * 0.16, mp = seg(t, mat, 0.75)
+          put(row, { o: clamp((t - mat) / 0.3), y: (1 - mp) * 24 * u })
+        })
+      })
+      if (divEl) {
+        const dp = seg(t, 0.52, 0.7, E.back)
+        divEl.style.opacity = String(r3(clamp((t - 0.52) / 0.25)))
+        divEl.style.transform = `translate(-50%,-50%) scale(${r3(lerp(0.5, 1, dp))})`
+      }
+    }
+    update.pauseVideo = () => drivers.forEach(d => d.pauseVideo())
+    update.dispose = () => drivers.forEach(d => d.dispose())
+    return update
+  }
+
   /* ---------- mount ---------- */
   function mount(container, project, opts = {}) {
     const doc = container.ownerDocument
@@ -1080,6 +1491,7 @@ const IdeaCut = (() => {
     const light = pal.mode === 'light'
     const stage = el('div', 'icp', null)
     stage.dataset.mode = pal.mode
+    stage.dataset.ratio = project.ratio || '16:9'
     if (portrait) stage.dataset.portrait = ''
     if (pal.display === SERIF) stage.dataset.serif = ''
     // dark text on very bright accents (yellow, mint) keeps buttons readable
@@ -1108,7 +1520,8 @@ const IdeaCut = (() => {
     void vig
     const brand = project.brand ? el('div', 'icp-brand', stage) : null
     if (brand) { el('i', '', brand); brand.appendChild(document.createTextNode(project.brand)) }
-    const cap = el('div', 'icp-cap', stage); cap.style.display = 'none'
+    const capMode = captionStyle(project)
+    const cap = el('div', 'icp-cap', stage); cap.style.display = 'none'; cap.dataset.style = capMode
     const bar = project.progress === false ? null : el('div', 'icp-bar', stage)
 
     const assets = opts.assets || {}
@@ -1140,7 +1553,8 @@ const IdeaCut = (() => {
       try { update = (B[sc.type] || B.statement)(root, sc, { W, H, u, portrait, asset, clip, hold, project, index }) || update }
       catch (err) { root.textContent = ''; if (opts.onError) opts.onError(err, index) }
       root.style.display = 'none'
-      return { root, update, sc }
+      const chunks = capMode !== 'off' ? buildCaptionChunks(project, sc, portrait) : []
+      return { root, update, sc, chunks }
     })
 
     const c1 = hexA(pal.accent, light ? 0.2 : 0.3), c2 = hexA(pal.accent2, light ? 0.16 : 0.24), c3 = hexA(pal.accent, light ? 0.1 : 0.14)
@@ -1212,11 +1626,42 @@ const IdeaCut = (() => {
         wipe.style.transform = `translate3d(${r3(lerp(-135, 105, E.inOut(wp)))}%,0,0) skewX(-12deg)`
       } else wipe.style.display = 'none'
       if (bar) bar.style.transform = `scaleX(${r3(t / total)})`
-      const line = project.captions && s.sc.narration ? String(s.sc.narration) : ''
-      if (line) {
-        if (cap.textContent !== line) cap.textContent = line
-        cap.style.display = 'block'
-        cap.style.opacity = String(r3(Math.min(seg(local, 0.25, 0.4, E.out), 1 - seg(local, d - 0.5, 0.35, E.in))))
+      if (capMode !== 'off' && s.chunks && s.chunks.length) {
+        let activeChunk = -1
+        for (let ci = 0; ci < s.chunks.length; ci++) {
+          const ch = s.chunks[ci]
+          const nextStart = ci + 1 < s.chunks.length ? s.chunks[ci + 1].start : d - 0.15
+          if (local >= ch.start - 0.12 && local < Math.max(ch.end + 0.18, nextStart - 0.02)) {
+            activeChunk = ci; break
+          }
+        }
+        if (activeChunk === -1 && local >= 0.25 && local <= d - 0.35) {
+          // keep last spoken chunk briefly until exit
+          for (let ci = s.chunks.length - 1; ci >= 0; ci--) {
+            if (local >= s.chunks[ci].start - 0.12) { activeChunk = ci; break }
+          }
+        }
+        if (activeChunk >= 0) {
+          const ch = s.chunks[activeChunk]
+          const ckey = `${index}:${activeChunk}`
+          if (cap.dataset.ckey !== ckey) {
+            cap.dataset.ckey = ckey
+            cap.textContent = ''
+            ch.words.forEach(w => el('span', 'icp-cw', cap, w.word))
+          }
+          const nodes = cap.children
+          for (let wi = 0; wi < ch.words.length; wi++) {
+            const w = ch.words[wi]
+            const st = local >= w.start && local <= w.end + 0.04 ? 'now' : local > w.end + 0.04 ? 'past' : 'next'
+            if (nodes[wi] && nodes[wi].dataset.st !== st) nodes[wi].dataset.st = st
+          }
+          cap.style.display = 'flex'
+          const fadeIn = seg(local, ch.start - 0.12, 0.18, E.out)
+          const fadeOut = 1 - seg(local, d - 0.38, 0.28, E.in)
+          cap.style.opacity = String(r3(Math.min(fadeIn, fadeOut)))
+        } else {
+          cap.style.display = 'none'
+        }
       } else cap.style.display = 'none'
     }
 
@@ -1243,6 +1688,6 @@ const IdeaCut = (() => {
     }
   }
 
-  return { mount, duration, starts, sceneAt, posterTime, palette, THEMES, SIZES, TRANSITIONS, ICONS: Object.keys(ICONS), TYPES: Object.keys(B) }
+  return { mount, duration, starts, sceneAt, posterTime, palette, captionStyle, THEMES, SIZES, TRANSITIONS, CAPTION_STYLES, MUSIC_MOODS, VOICE_PRESETS, ICONS: Object.keys(ICONS), TYPES: Object.keys(B) }
 })()
 if (typeof window !== 'undefined') window.IdeaCut = IdeaCut

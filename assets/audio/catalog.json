@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "license": "CC0-1.0",
+  "moods": {
+    "tech-launch": {
+      "label": "Tech Launch",
+      "bpm": 116,
+      "energy": "high",
+      "tags": ["saas", "product", "modern", "launch", "synth"],
+      "description": "Crisp arpeggiated synth and driving pulse built for product launches."
+    },
+    "lofi-tutorial": {
+      "label": "Lo-Fi Tutorial",
+      "bpm": 82,
+      "energy": "low",
+      "tags": ["tutorial", "walkthrough", "warm", "chill", "focus"],
+      "description": "Warm electric-piano chords and subtle rhythm for product tutorials."
+    },
+    "hype-trend": {
+      "label": "Hype Trend",
+      "bpm": 126,
+      "energy": "high",
+      "tags": ["shorts", "reels", "tiktok", "trend", "punchy"],
+      "description": "Punchy bassline and brisk rhythmic hits for short-form trend videos."
+    },
+    "cinematic": {
+      "label": "Cinematic",
+      "bpm": 74,
+      "energy": "medium",
+      "tags": ["story", "dramatic", "deep", "brand", "wide"],
+      "description": "Wide atmospheric pads with slow swelling sub-bass for storytelling."
+    },
+    "upbeat-short": {
+      "label": "Upbeat Short",
+      "bpm": 118,
+      "energy": "medium-high",
+      "tags": ["social", "bright", "friendly", "explainer", "pop"],
+      "description": "Bright harmonic plucks and light bounce for engaging explainers."
+    },
+    "minimal-corp": {
+      "label": "Minimal Corporate",
+      "bpm": 98,
+      "energy": "low-medium",
+      "tags": ["b2b", "clean", "business", "presentation", "subtle"],
+      "description": "Clean muted harmonic bed that sits gently beneath voice-over."
+    }
+  },
+  "tracks": [
+    {
+      "id": "tech-launch-01",
+      "title": "Launchpad Pulse",
+      "mood": "tech-launch",
+      "bpm": 116,
+      "energy": "high",
+      "tags": ["saas", "launch", "tech", "modern"],
+      "file": "tracks/tech-launch-01.wav",
+      "synth_profile": "tech-launch",
+      "license": "CC0-1.0",
+      "attribution": "IDEA CUT Built-in CC0 Engine"
+    },
+    {
+      "id": "lofi-tutorial-01",
+      "title": "Warm Desk Chords",
+      "mood": "lofi-tutorial",
+      "bpm": 82,
+      "energy": "low",
+      "tags": ["tutorial", "walkthrough", "lofi", "warm"],
+      "file": "tracks/lofi-tutorial-01.wav",
+      "synth_profile": "lofi-tutorial",
+      "license": "CC0-1.0",
+      "attribution": "IDEA CUT Built-in CC0 Engine"
+    },
+    {
+      "id": "hype-trend-01",
+      "title": "Viral Kinetic Beat",
+      "mood": "hype-trend",
+      "bpm": 126,
+      "energy": "high",
+      "tags": ["trend", "shorts", "reels", "hype"],
+      "file": "tracks/hype-trend-01.wav",
+      "synth_profile": "hype-trend",
+      "license": "CC0-1.0",
+      "attribution": "IDEA CUT Built-in CC0 Engine"
+    },
+    {
+      "id": "cinematic-01",
+      "title": "Horizon Swell",
+      "mood": "cinematic",
+      "bpm": 74,
+      "energy": "medium",
+      "tags": ["cinematic", "story", "brand", "dramatic"],
+      "file": "tracks/cinematic-01.wav",
+      "synth_profile": "cinematic",
+      "license": "CC0-1.0",
+      "attribution": "IDEA CUT Built-in CC0 Engine"
+    },
+    {
+      "id": "upbeat-short-01",
+      "title": "Bright Spark Pluck",
+      "mood": "upbeat-short",
+      "bpm": 118,
+      "energy": "medium-high",
+      "tags": ["upbeat", "social", "explainer", "short"],
+      "file": "tracks/upbeat-short-01.wav",
+      "synth_profile": "upbeat-short",
+      "license": "CC0-1.0",
+      "attribution": "IDEA CUT Built-in CC0 Engine"
+    },
+    {
+      "id": "minimal-corp-01",
+      "title": "Clean Brief Bed",
+      "mood": "minimal-corp",
+      "bpm": 98,
+      "energy": "low-medium",
+      "tags": ["corporate", "minimal", "b2b", "clean"],
+      "file": "tracks/minimal-corp-01.wav",
+      "synth_profile": "minimal-corp",
+      "license": "CC0-1.0",
+      "attribution": "IDEA CUT Built-in CC0 Engine"
+    }
+  ],
+  "sfx": {
+    "whoosh": {
+      "file": "sfx/whoosh.wav",
+      "trigger": "slide and wipe transitions",
+      "license": "CC0-1.0"
+    },
+    "click": {
+      "file": "sfx/click.wav",
+      "trigger": "showcase and screen cursor clicks",
+      "license": "CC0-1.0"
+    },
+    "pop": {
+      "file": "sfx/pop.wav",
+      "trigger": "fade transitions and card highlights",
+      "license": "CC0-1.0"
+    },
+    "ding": {
+      "file": "sfx/ding.wav",
+      "trigger": "stats counter reveals",
+      "license": "CC0-1.0"
+    },
+    "rise": {
+      "file": "sfx/rise.wav",
+      "trigger": "zoom transitions and intros",
+      "license": "CC0-1.0"
+    }
+  },
+  "user_music_notes": "Drop any .mp3, .wav, .ogg, .m4a, .aac or .flac files into <plugin-data>/ideacut/music/ or <plugin-data>/ideacut/music/<mood>/ to override or expand the catalog."
+}

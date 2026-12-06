@@ -1,12 +1,12 @@
 name: ideacut
-version: 1.2.0
-description: "IDEA CUT — an AI video and tutorial studio with browser recording and editable video scenes."
+version: 2.0.0
+description: "IDEA CUT — agentic video production studio for product demos, tutorials, and trend-driven social content with word-level captions, EN/ID voice-over, music/SFX, and media sourcing."
 manifest_version: 2
 api_version: 1
 author:
   name: ROCK
 license: MIT
-tags: [video, motion, presentation, tutorial, desktop]
+tags: [video, motion, presentation, tutorial, social, captions, tts, desktop]
 python_dependencies:
   - "Pillow>=10,<14"
   - "numpy>=1.24,<3"
@@ -18,5 +18,8 @@ provides_tools:
   - ideacut_get
   - ideacut_capture
   - ideacut_record
+  - ideacut_fetch_media
+  - ideacut_clip_highlights
+  - ideacut_trend_capture
   - ideacut_preview
   - ideacut_export

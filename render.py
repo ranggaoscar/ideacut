@@ -101,18 +101,28 @@ def clip_frames(clip, out_dir, start=0.0, end=None, width=None):
 
 
 def stage_clips(project, assets_dir, workdir):
-    """Frame sequences for every clip a screen scene uses (only the trimmed span is decoded)."""
+    """Frame sequences for every clip used by screen, broll, or split scenes."""
     from . import model
     spans = {}
     meta = project.get('assets', {})
-    for scene in project['scenes']:
-        name = scene.get('clip') if scene['type'] == 'screen' else None
+
+    def add_span(name, holder, scene_dur):
         if not name or not (Path(assets_dir) / name).is_file():
-            continue
-        start, end = model.clip_span(scene, meta.get(name))
-        end = min(end, start + scene['duration'] * scene.get('speed', 1.0) + 0.2)
+            return
+        start, end = model.clip_span(holder, meta.get(name))
+        end = min(end, start + scene_dur * holder.get('speed', 1.0) + 0.2)
         a, b = spans.get(name, (start, end))
         spans[name] = (min(a, start), max(b, end))
+
+    for scene in project['scenes']:
+        stype = scene['type']
+        if stype in ('screen', 'broll') and scene.get('clip'):
+            add_span(scene.get('clip'), scene, scene['duration'])
+        elif stype == 'split':
+            for side in ('left', 'right'):
+                panel = scene.get(side)
+                if isinstance(panel, dict) and panel.get('clip'):
+                    add_span(panel.get('clip'), panel, scene['duration'])
     return {name: clip_frames(Path(assets_dir) / name, Path(workdir) / ('clip-' + str(i)), a, b)
             for i, (name, (a, b)) in enumerate(spans.items())}
 
@@ -501,6 +511,121 @@ def _reachable(url):
         return True  # a name is allowed here; the capture proxy validates and pins it
     ip = getattr(ip, 'ipv4_mapped', None) or ip
     return ip.is_global
+
+
+def _pinned_request(url, headers=None, timeout=30, max_redirects=5):
+    """Open an HTTP(S) connection pinned to a validated public IP; follows safe redirects only."""
+    import http.client
+    import socket
+    import ssl
+    from urllib.parse import urljoin, urlsplit
+
+    current = str(url)
+    req_headers = {'User-Agent': 'IDEA-CUT/2.0 (Hermes Plugin)'}
+    if headers:
+        req_headers.update(headers)
+
+    for _ in range(max_redirects + 1):
+        parsed = urlsplit(current)
+        if parsed.scheme not in ('http', 'https') or not parsed.hostname:
+            raise ValueError('url must start with http:// or https://')
+        if not _reachable(current):
+            raise ValueError('that address is blocked: localhost, private networks and cloud-metadata addresses are not allowed')
+        host = parsed.hostname
+        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        ip = _public_address(host, port)
+        path = (parsed.path or '/') + (('?' + parsed.query) if parsed.query else '')
+        host_header = host if (parsed.port is None or parsed.port in (80, 443)) else f'{host}:{parsed.port}'
+
+        raw_sock = socket.create_connection((ip, port), timeout=timeout)
+        try:
+            if parsed.scheme == 'https':
+                ctx = ssl.create_default_context()
+                sock = ctx.wrap_socket(raw_sock, server_hostname=host)
+            else:
+                sock = raw_sock
+        except BaseException:
+            raw_sock.close()
+            raise
+
+        conn = http.client.HTTPConnection(host, port, timeout=timeout)
+        conn.sock = sock
+        try:
+            send_headers = {**req_headers, 'Host': host_header}
+            conn.request('GET', path, headers=send_headers)
+            resp = conn.getresponse()
+        except BaseException:
+            conn.close()
+            raise
+
+        if resp.status in (301, 302, 303, 307, 308):
+            location = resp.getheader('Location')
+            conn.close()
+            if not location:
+                raise RuntimeError(f'Redirect without Location header (HTTP {resp.status})')
+            current = urljoin(current, location)
+            continue
+        return conn, resp, current
+
+    raise RuntimeError('Too many redirects')
+
+
+def safe_fetch_json(url, headers=None, timeout=25, max_bytes=4 * 1024 * 1024):
+    """Fetch JSON over an SSRF-safe, DNS-pinned connection with a strict size limit."""
+    conn, resp, final_url = _pinned_request(url, headers=headers, timeout=timeout)
+    try:
+        if resp.status < 200 or resp.status >= 300:
+            raise RuntimeError(f'HTTP {resp.status} from {final_url}')
+        chunks, total = [], 0
+        while True:
+            chunk = resp.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise RuntimeError(f'Response exceeded {max_bytes} byte limit')
+            chunks.append(chunk)
+        return json.loads(b''.join(chunks).decode('utf-8'))
+    finally:
+        conn.close()
+
+
+def safe_download(url, dest_path, allowed_mimes=(), max_bytes=64 * 1024 * 1024, headers=None, timeout=60):
+    """Download a remote file over an SSRF-safe, DNS-pinned connection with MIME and size checks."""
+    dest_path = Path(dest_path)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    conn, resp, final_url = _pinned_request(url, headers=headers, timeout=timeout)
+    staging = dest_path.with_name(f'.dl-{uuid.uuid4().hex[:10]}.tmp')
+    try:
+        if resp.status < 200 or resp.status >= 300:
+            raise RuntimeError(f'HTTP {resp.status} downloading {final_url}')
+        ctype = (resp.getheader('Content-Type') or '').split(';', 1)[0].strip().lower()
+        if allowed_mimes:
+            ok = any(ctype == m or (m.endswith('/*') and ctype.startswith(m[:-1])) for m in allowed_mimes)
+            if not ok:
+                raise ValueError(f'Disallowed Content-Type {ctype!r} from {final_url}')
+        clen = resp.getheader('Content-Length')
+        if clen and clen.isdigit() and int(clen) > max_bytes:
+            raise ValueError(f'File size {int(clen)} exceeds limit of {max_bytes} bytes')
+        written = 0
+        with open(staging, 'wb') as out:
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > max_bytes:
+                    raise ValueError(f'Download exceeded limit of {max_bytes} bytes')
+                out.write(chunk)
+        if written == 0:
+            raise RuntimeError('Downloaded file is empty')
+        os.replace(staging, dest_path)
+        return {'path': str(dest_path), 'bytes': written, 'content_type': ctype, 'url': final_url}
+    except BaseException:
+        staging.unlink(missing_ok=True)
+        raise
+    finally:
+        conn.close()
 
 
 def capture(url, out_dir, name='capture', full_page=True, mobile=False, wait=1.2, actions=None):

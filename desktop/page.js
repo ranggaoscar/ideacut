@@ -9,14 +9,39 @@
 const rpc = (name, params = {}) => host.request(`plugin.ideacut.${name}`, params)
 const THEME_NAMES = Object.keys(IdeaCut.THEMES)
 const RATIOS = [['16:9', 'Landscape'], ['9:16', 'Vertical'], ['1:1', 'Square'], ['4:5', 'Portrait']]
-const TYPE_LABEL = { title: 'Title', statement: 'Statement', showcase: 'Showcase', features: 'Features', steps: 'Steps', stats: 'Numbers', quote: 'Quote', code: 'Code', photo: 'Photo', gallery: 'Gallery', outro: 'Outro', screen: 'Screen recording' }
+const TYPE_LABEL = { title: 'Title', statement: 'Statement', showcase: 'Showcase', features: 'Features', steps: 'Steps', stats: 'Numbers', quote: 'Quote', code: 'Code', photo: 'Photo', gallery: 'Gallery', outro: 'Outro', screen: 'Screen recording', broll: 'B-roll', news_card: 'News card', split: 'Split comparison' }
 const IMAGE_FILTERS = [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }]
 const CLIP_FILTERS = [{ name: 'Video clips', extensions: ['mp4', 'webm', 'mov', 'm4v', 'mkv'] }]
+const MEDIA_FILTERS = [{ name: 'Videos & Images', extensions: ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }]
+const MUSIC_OPTIONS = [
+  ['tech-launch', 'Tech Launch · 116 BPM'],
+  ['lofi-tutorial', 'Lo-Fi Tutorial · 82 BPM'],
+  ['hype-trend', 'Hype Trend · 126 BPM'],
+  ['cinematic', 'Cinematic · 74 BPM'],
+  ['upbeat-short', 'Upbeat Short · 118 BPM'],
+  ['minimal-corp', 'Minimal Corporate · 98 BPM'],
+]
+const VOICE_PRESET_OPTIONS = [
+  ['id-female-natural', 'ID · Female Natural', 'id'],
+  ['id-male-casual', 'ID · Male Casual', 'id'],
+  ['id-pro-narrator', 'ID · Pro Narrator', 'id'],
+  ['id-energetic', 'ID · Energetic', 'id'],
+  ['en-founder', 'EN · Founder', 'en'],
+  ['en-energetic', 'EN · Energetic', 'en'],
+  ['en-studio-female', 'EN · Studio Female', 'en'],
+  ['en-casual-female', 'EN · Casual Female', 'en'],
+]
+const CAPTION_OPTIONS = [
+  ['off', 'Off'],
+  ['clean', 'Clean pill'],
+  ['bold-pop', 'Bold pop (social)'],
+  ['karaoke', 'Karaoke highlight'],
+]
 // What a person can change per scene type. [key, label, kind, options]
 const FIELDS = {
   title: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['align', 'Alignment', 'pick', ['center', 'left']]],
   statement: [['kicker', 'Small label'], ['headline', 'Statement', 'area'], ['text', 'Supporting line', 'area']],
-  showcase: [['image', 'Screenshot', 'image'], ['step', 'Step label'], ['headline', 'Headline', 'area'], ['text', 'Caption', 'area'], ['url', 'Address bar'], ['frame', 'Device', 'pick', ['browser', 'phone', 'none']], ['layout', 'Device position', 'pick', ['left', 'right', 'center']], ['label', 'Callout label']],
+  showcase: [['image', 'Screenshot', 'image'], ['step', 'Step label'], ['headline', 'Headline', 'area'], ['text', 'Caption', 'area'], ['url', 'Address bar'], ['frame', 'Device', 'pick', ['browser', 'macos', 'phone', 'none']], ['backdrop', 'Backdrop', 'pick', ['auto', 'gradient', 'studio', 'sunset', 'ocean', 'none']], ['layout', 'Device position', 'pick', ['left', 'right', 'center']], ['label', 'Callout label']],
   features: [['headline', 'Headline', 'area'], ['text', 'Supporting line'], ['items', 'Cards', 'items', ['title', 'text']]],
   steps: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line'], ['items', 'Steps', 'items', ['title', 'text']]],
   stats: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['items', 'Numbers', 'items', ['value', 'label']]],
@@ -25,7 +50,10 @@ const FIELDS = {
   photo: [['image', 'Picture', 'image'], ['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area']],
   gallery: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area']],
   outro: [['headline', 'Headline', 'area'], ['text', 'Supporting line', 'area'], ['cta', 'Button'], ['url', 'Link']],
-  screen: [['clip', 'Recording', 'clip'], ['step', 'Step label'], ['headline', 'Headline', 'area'], ['text', 'Caption', 'area'], ['url', 'Address bar'], ['frame', 'Device', 'pick', ['browser', 'phone', 'none']], ['trim', 'Trim', 'trim'], ['speed', 'Speed', 'number'], ['crop', 'Crop', 'crop'], ['zoom', 'Camera zoom', 'zoom']]
+  screen: [['clip', 'Recording', 'clip'], ['step', 'Step label'], ['headline', 'Headline', 'area'], ['text', 'Caption', 'area'], ['url', 'Address bar'], ['frame', 'Device', 'pick', ['browser', 'macos', 'phone', 'none']], ['trim', 'Trim', 'trim'], ['speed', 'Speed', 'number'], ['crop', 'Crop', 'crop'], ['zoom', 'Camera zoom', 'zoom']],
+  broll: [['clip', 'Video clip', 'clip'], ['image', 'Or still image', 'image'], ['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['text', 'Caption', 'area'], ['motion', 'Camera motion', 'pick', ['ken-burns', 'zoom-in', 'zoom-out', 'drift-left', 'drift-right', 'still']], ['scrim', 'Overlay scrim', 'pick', ['dark', 'subtle', 'none']], ['trim', 'Trim', 'trim'], ['speed', 'Speed', 'number']],
+  news_card: [['image', 'Captured screenshot', 'image'], ['source', 'Source / Domain'], ['badge', 'Badge'], ['date', 'Date'], ['headline', 'Headline', 'area'], ['excerpt', 'Key excerpt', 'area'], ['highlight', 'Highlighted phrase'], ['url', 'Source URL']],
+  split: [['kicker', 'Small label'], ['headline', 'Headline', 'area'], ['divider', 'Center badge (e.g. VS)'], ['left', 'Left / Top panel', 'panel'], ['right', 'Right / Bottom panel', 'panel']]
 }
 const BLANK = {
   title: { type: 'title', headline: 'Your headline' }, statement: { type: 'statement', headline: 'One clear *idea*' },
@@ -34,6 +62,8 @@ const BLANK = {
   stats: { type: 'stats', headline: 'In numbers', items: [{ value: '10x', label: 'Faster' }, { value: '99%', label: 'Uptime' }] },
   quote: { type: 'quote', quote: 'What someone said about it.', author: 'Name' },
   code: { type: 'code', headline: 'Get started', code: '$ install my-app\nDone.' },
+  news_card: { type: 'news_card', source: 'techcrunch.com', badge: 'TREND', headline: 'Key headline from the source', excerpt: 'Highlight the key sentence that matters most to your audience.', highlight: 'key sentence that matters most' },
+  split: { type: 'split', headline: 'Side by side', divider: 'VS', left: { label: 'Before', title: 'Manual workflow', items: [{ value: '4h', label: 'Per video' }] }, right: { label: 'After', title: 'With IDEA CUT', items: [{ value: '4m', label: 'Per video' }] } },
   outro: { type: 'outro', headline: 'Try it today', cta: 'Get started' }
 }
 
@@ -393,6 +423,20 @@ function Editor({ ctx, data, qc, notify, onBack }) {
     const made = await edit([{ op: 'add', scene: { type: 'screen', clip: path, headline: 'Screen recording' }, at: index + 2 }])
     if (made) { const sc = made.scenes[index + 1]; setSel(sc.id); setTime(IdeaCut.starts(made)[index + 1]) }
   }
+  const addBroll = async () => {
+    const path = await ctx.os.pickOpenPath({ title: 'Choose a B-roll video or image', filters: MEDIA_FILTERS })
+    if (!path) return
+    const isVid = /\.(mp4|webm|mov|m4v|mkv)$/i.test(path)
+    const made = await edit([{ op: 'add', scene: { type: 'broll', [isVid ? 'clip' : 'image']: path, motion: 'ken-burns' }, at: index + 2 }])
+    if (made) { const sc = made.scenes[index + 1]; setSel(sc.id); setTime(IdeaCut.starts(made)[index + 1]) }
+  }
+  const pickPanelMedia = async (side, kind) => {
+    const path = await ctx.os.pickOpenPath({ title: kind === 'clip' ? 'Choose panel video clip' : 'Choose panel image', filters: kind === 'clip' ? CLIP_FILTERS : IMAGE_FILTERS })
+    if (!path) return
+    const next = { ...(scene[side] || {}), [kind]: path }
+    if (kind === 'clip') delete next.image; else delete next.clip
+    update({ [side]: next })
+  }
   const setCrop = (key, raw) => {
     if (raw !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 1)) return
     const crop = { x: 0, y: 0, w: 1, h: 1, ...(scene.crop || {}) }
@@ -449,6 +493,7 @@ function Editor({ ctx, data, qc, notify, onBack }) {
           h('span', { className: 'icx-lbl', style: { width: '100%' } }, 'Add a scene after this one'),
           h('button', { type: 'button', className: 'icx-chip', disabled: busy, onClick: addShowcase }, 'Screenshot…'),
           h('button', { type: 'button', className: 'icx-chip', disabled: busy, onClick: addScreen }, 'Screen recording…'),
+          h('button', { type: 'button', className: 'icx-chip', disabled: busy, onClick: addBroll }, 'B-roll…'),
           Object.keys(BLANK).map(type => h('button', { key: type, type: 'button', className: 'icx-chip', disabled: busy, onClick: () => addScene(type) }, TYPE_LABEL[type])))),
       h('div', { className: 'icx-mid' },
         h('div', { className: 'icx-stage' }, h(Player, { project, assets, stamp, time })),
@@ -461,11 +506,11 @@ function Editor({ ctx, data, qc, notify, onBack }) {
           h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'scene', onClick: () => setTab('scene') }, `Scene ${index + 1}`),
           h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'style', onClick: () => setTab('style') }, 'Look & sound')),
         tab === 'scene'
-          ? h(SceneForm, { key: scene.id, project, scene, index, fields, assets, busy, update, pickImage, pickClip, setTrim, setSpeed, setCrop, edit, remove, duplicate })
+          ? h(SceneForm, { key: scene.id, project, scene, index, fields, assets, busy, update, pickImage, pickClip, pickPanelMedia, setTrim, setSpeed, setCrop, edit, remove, duplicate })
           : h(StyleForm, { ctx, project, edit, busy }))))
 }
 
-function SceneForm({ project, scene, index, fields, assets, busy, update, pickImage, pickClip, setTrim, setSpeed, setCrop, edit, remove, duplicate }) {
+function SceneForm({ project, scene, index, fields, assets, busy, update, pickImage, pickClip, pickPanelMedia, setTrim, setSpeed, setCrop, edit, remove, duplicate }) {
   const count = project.scenes.length
   return h(Fragment, null,
     fields.map(([key, label, kind, options]) => {
@@ -493,6 +538,18 @@ function SceneForm({ project, scene, index, fields, assets, busy, update, pickIm
       if (kind === 'pick') return h(Field, { key, label }, h('select', { className: 'icx-sel', value: scene[key] || '', disabled: busy, onChange: e => update({ [key]: e.target.value || null }) },
         h('option', { value: '' }, 'Automatic'), options.map(o => h('option', { key: o, value: o }, o[0].toUpperCase() + o.slice(1)))))
       if (kind === 'items') return h(Items, { key, label, keys: options, items: scene.items || [], busy, onChange: items => update({ items }) })
+      if (kind === 'panel') {
+        const p = scene[key] || {}
+        const setP = patch => update({ [key]: { ...p, ...patch } })
+        return h('div', { key, className: 'icx-item' },
+          h('span', { className: 'icx-lbl', style: { marginBottom: 2 } }, label),
+          h(Commit, { value: p.label, placeholder: 'Badge label (e.g. Before)', disabled: busy, onCommit: v => setP({ label: v.trim() || undefined }) }),
+          h(Commit, { value: p.title, placeholder: 'Panel title', disabled: busy, onCommit: v => setP({ title: v.trim() || undefined }) }),
+          h(Commit, { value: p.text, area: true, rows: 2, placeholder: 'Supporting line', disabled: busy, onCommit: v => setP({ text: v.trim() || undefined }) }),
+          h('div', { style: { display: 'flex', gap: 6 } },
+            h(Btn, { disabled: busy, onClick: e => { e.preventDefault(); pickPanelMedia(key, 'image') } }, p.image ? 'Replace image…' : 'Image…'),
+            h(Btn, { disabled: busy, onClick: e => { e.preventDefault(); pickPanelMedia(key, 'clip') } }, p.clip ? 'Replace clip…' : 'Clip…')))
+      }
       return h(Field, { key, label }, h(Commit, { value: scene[key], area: kind === 'area', code: kind === 'code', rows: kind === 'area' ? 2 : undefined, disabled: busy, onCommit: v => update({ [key]: v.trim() ? v : null }) }))
     }),
     scene.type !== 'code' && fields.some(f => f[0] === 'headline') && h('p', { className: 'icx-hint', style: { marginTop: -4 } }, 'Tip: wrap a word in *asterisks* to colour it.'),
@@ -562,9 +619,22 @@ function Items({ label, keys, items, busy, onChange }) {
 function StyleForm({ ctx, project, edit, busy }) {
   const set = fields => edit([{ op: 'set', fields }])
   const music = project.music || { style: 'ambient', volume: 0.5 }
+  const voice = project.voice || { enabled: false }
+  const capStyle = IdeaCut.captionStyle(project)
   const pickMusic = async () => {
     const path = await ctx.os.pickOpenPath({ title: 'Choose a music file', filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'] }] })
     if (path) set({ music: { style: 'file', file: path, volume: music.volume } })
+  }
+  const setVoicePreset = val => {
+    if (!val) {
+      const next = { ...voice }; delete next.preset
+      set({ voice: next })
+      return
+    }
+    const found = VOICE_PRESET_OPTIONS.find(([id]) => id === val)
+    const patch = { voice: { ...voice, enabled: true, preset: val } }
+    if (found && found[2]) patch.language = found[2]
+    set(patch)
   }
   return h(Fragment, null,
     h('div', { className: 'icx-sec' }, 'Theme'),
@@ -576,16 +646,29 @@ function StyleForm({ ctx, project, edit, busy }) {
       h(Field, { label: 'Format' }, h('select', { className: 'icx-sel', value: project.ratio, disabled: busy, onChange: e => set({ ratio: e.target.value }) }, RATIOS.map(([r, n]) => h('option', { key: r, value: r }, `${n} ${r}`))))),
     h(Field, { label: 'Name in the corner' }, h(Commit, { value: project.brand, placeholder: 'Product or company name', disabled: busy, onCommit: v => set({ brand: v.trim() || null }) })),
     h('label', { className: 'icx-check' }, h('input', { type: 'checkbox', checked: project.progress !== false, disabled: busy, onChange: e => set({ progress: e.target.checked }) }), 'Progress line at the bottom'),
-    h('div', { className: 'icx-sec' }, 'Music'),
-    h('select', { className: 'icx-sel', value: music.style, disabled: busy, onChange: e => (e.target.value === 'file' ? pickMusic() : set({ music: { style: e.target.value, volume: music.volume } })) },
-      h('option', { value: 'ambient' }, 'Ambient (built in)'), h('option', { value: 'pulse' }, 'Pulse (built in)'), h('option', { value: 'file' }, music.style === 'file' ? 'Your file' : 'Your own file…'), h('option', { value: 'none' }, 'No music')),
+    h('div', { className: 'icx-sec' }, 'Music & SFX'),
+    h(Field, { label: 'Music mood / catalog' }, h('select', { className: 'icx-sel', value: music.style, disabled: busy, 'aria-label': 'Music mood', onChange: e => (e.target.value === 'file' ? pickMusic() : set({ music: { style: e.target.value, volume: music.volume } })) },
+      h('optgroup', { label: 'Mood catalog' }, MUSIC_OPTIONS.map(([id, label]) => h('option', { key: id, value: id }, label))),
+      h('optgroup', { label: 'Classic beds' },
+        h('option', { value: 'ambient' }, 'Ambient · 84 BPM'),
+        h('option', { value: 'pulse' }, 'Pulse · 104 BPM')),
+      h('optgroup', { label: 'Custom' },
+        h('option', { value: 'file' }, music.style === 'file' ? 'Your file' : 'Your own file…'),
+        h('option', { value: 'none' }, 'No music')))),
     music.style !== 'none' && h(Field, { label: `Volume ${Math.round(music.volume * 100)}%` }, h('input', { type: 'range', min: 0, max: 1, step: 0.05, defaultValue: music.volume, disabled: busy, style: { width: '100%', accentColor: 'var(--acc)', marginTop: 10 }, onMouseUp: e => set({ music: { ...music, volume: +e.target.value } }), onKeyUp: e => set({ music: { ...music, volume: +e.target.value } }) })),
-    h('div', { className: 'icx-sec' }, 'Voice-over'),
-    h(Field, { label: 'Voice language' }, h('select', { className: 'icx-sel', value: project.language || '', disabled: busy, onChange: e => set({ language: e.target.value || null }) },
-      h('option', { value: '' }, 'Provider default'), h('option', { value: 'en' }, 'English'), h('option', { value: 'id' }, 'Bahasa Indonesia'))),
-    h('label', { className: 'icx-check' }, h('input', { type: 'checkbox', checked: !!(project.voice && project.voice.enabled), disabled: busy, onChange: e => set({ voice: e.target.checked }) }), 'Speak each scene’s voice-over line'),
-    h('label', { className: 'icx-check' }, h('input', { type: 'checkbox', checked: !!project.captions, disabled: busy, onChange: e => set({ captions: e.target.checked }) }), 'Show the lines as captions'),
-    h('p', { className: 'icx-hint' }, 'The voice is recorded when you export, using the text-to-speech provider set up in Hermes. The lines are sent to that provider. To change the language of the words on screen, ask Hermes to translate the video. Music and voice are heard in the exported video, not in this preview.'))
+    h('label', { className: 'icx-check' }, h('input', { type: 'checkbox', checked: !!project.sfx, disabled: busy, onChange: e => set({ sfx: e.target.checked }) }), 'Automatic SFX (whoosh, click, ding)'),
+    h('div', { className: 'icx-sec' }, 'Voice-over & captions'),
+    h('div', { className: 'icx-two' },
+      h(Field, { label: 'Voice preset' }, h('select', { className: 'icx-sel', value: voice.preset || '', disabled: busy, 'aria-label': 'Voice preset', onChange: e => setVoicePreset(e.target.value) },
+        h('option', { value: '' }, 'Auto (language)'),
+        h('optgroup', { label: 'Bahasa Indonesia' }, VOICE_PRESET_OPTIONS.filter(v => v[2] === 'id').map(([id, label]) => h('option', { key: id, value: id }, label))),
+        h('optgroup', { label: 'English' }, VOICE_PRESET_OPTIONS.filter(v => v[2] === 'en').map(([id, label]) => h('option', { key: id, value: id }, label))))),
+      h(Field, { label: 'Language' }, h('select', { className: 'icx-sel', value: project.language || '', disabled: busy, 'aria-label': 'Voice language', onChange: e => set({ language: e.target.value || null }) },
+        h('option', { value: '' }, 'Auto'), h('option', { value: 'en' }, 'English'), h('option', { value: 'id' }, 'Bahasa Indonesia')))),
+    h('label', { className: 'icx-check' }, h('input', { type: 'checkbox', checked: !!voice.enabled, disabled: busy, onChange: e => set({ voice: { ...voice, enabled: e.target.checked } }) }), 'Speak each scene’s voice-over line'),
+    h(Field, { label: 'Caption style' }, h('select', { className: 'icx-sel', value: capStyle, disabled: busy, 'aria-label': 'Caption style', onChange: e => set({ captions: e.target.value }) },
+      CAPTION_OPTIONS.map(([id, label]) => h('option', { key: id, value: id }, label)))),
+    h('p', { className: 'icx-hint' }, 'Voice-over defaults to free Edge TTS (with word-level caption sync) and auto-ducks music during speech. Music and voice are heard in the exported MP4; captions preview live here.'))
 }
 
 function ExportPop({ ctx, run, onStart, onClose, voice }) {
@@ -604,7 +687,7 @@ function ExportPop({ ctx, run, onStart, onClose, voice }) {
       h('span', { style: { flex: 1 } }), h(Btn, { v: 'ghost', onClick: onClose }, 'Close')))
 }
 
-export const internals = { FIELDS, BLANK, TYPE_LABEL, fmt, sceneLabel, IdeaCut }
+export const internals = { FIELDS, BLANK, TYPE_LABEL, MUSIC_OPTIONS, VOICE_PRESET_OPTIONS, CAPTION_OPTIONS, fmt, sceneLabel, IdeaCut }
 
 const registrations = new WeakSet()
 export default {

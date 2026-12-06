@@ -31,9 +31,30 @@ from . import render
 
 FPS = 30
 MAX_STEPS = 40
+MAX_PRE_STEPS = 20
 MAX_SECONDS = 120
+MAX_STORAGE_STATE_BYTES = 10 * 1024 * 1024
 DESKTOP = {'width': 1440, 'height': 900, 'scale': 1.5}
 MOBILE = {'width': 390, 'height': 844, 'scale': 3}
+
+DOM_OBSERVER_JS = r"""
+() => {
+  if (window.__icObsInstalled) return
+  window.__icObsInstalled = true
+  window.__icDomTicks = []
+  let last = 0
+  const obs = new MutationObserver(() => {
+    const now = Date.now() / 1000
+    if (now - last >= 0.2 && window.__icDomTicks.length < 2000) {
+      last = now
+      window.__icDomTicks.push(now)
+    }
+  })
+  if (document.documentElement) {
+    obs.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true })
+  }
+}
+"""
 
 # Same easing as the player's E.inOut, so the hover a site shows matches the pointer we draw.
 _ease = lambda p: 4 * p ** 3 if p < 0.5 else 1 - (-2 * p + 2) ** 3 / 2
@@ -286,11 +307,15 @@ class _Director:
                 page.mouse.up()
             if 'type' in step:
                 text = str(step['type'])[:200]
+                is_secret = bool(step.get('secret'))
                 self.wait(0.25)
                 t0 = time.time()
                 page.keyboard.type(text, delay=65)
-                self.events.append({'type': 'type', 't': t0, 't1': time.time(), 'x': round(x / self.vw, 4), 'y': round(y / self.vh, 4),
-                                    'box': box_n, 'focus': focus, 'text': text})
+                ev = {'type': 'type', 't': t0, 't1': time.time(), 'x': round(x / self.vw, 4), 'y': round(y / self.vh, 4),
+                      'box': box_n, 'focus': focus}
+                if not is_secret:
+                    ev['text'] = text
+                self.events.append(ev)
                 if step.get('submit'):
                     since = time.time()
                     page.keyboard.press('Enter')
@@ -310,6 +335,123 @@ class _Director:
             self.wait(0.4)
         else:
             raise RecordError('unknown step; use goto, wait, scroll, click, hover, type (+ into), press or back')
+
+
+def _validate_storage_state(path):
+    """Validate and load a Playwright storage_state JSON file safely (regular file, < 10 MB)."""
+    p = Path(str(path)).expanduser()
+    if not p.is_file() or p.is_symlink():
+        raise ValueError(f'storage_state_path not found or not a regular file: {p.name}')
+    if p.suffix.lower() != '.json':
+        raise ValueError('storage_state_path must point to a .json Playwright storage state file')
+    if p.stat().st_size > MAX_STORAGE_STATE_BYTES:
+        raise ValueError('storage_state_path exceeds the 10 MB limit')
+    try:
+        data = json.loads(p.read_text(encoding='utf-8'))
+    except Exception:
+        raise ValueError('storage_state_path is not valid JSON') from None
+    if not isinstance(data, dict) or not (isinstance(data.get('cookies'), list) or isinstance(data.get('origins'), list)):
+        raise ValueError('storage_state_path must be a Playwright storage state object with cookies and/or origins')
+    return data
+
+
+def _run_pre_steps(director, pre_steps, film, include_auth=False, progress=lambda message: None):
+    """Run optional setup/login steps.
+
+    When include_auth is False (default), filming starts AFTER pre_steps finish and
+    all setup telemetry is cleared so credentials never enter the video or event log.
+    """
+    steps = [s for s in (pre_steps or []) if isinstance(s, dict)][:MAX_PRE_STEPS]
+    problems = []
+    if include_auth:
+        film.start()
+        director.wait(0.6)
+    for i, step in enumerate(steps):
+        progress(f'Setup step {i + 1}/{len(steps)}…')
+        safe_step = dict(step)
+        if not include_auth and 'type' in safe_step:
+            safe_step['secret'] = True
+        try:
+            director.act(safe_step)
+        except Exception as exc:
+            if safe_step.get('optional'):
+                problems.append(f'pre_step {i + 1} skipped')
+                continue
+            raise RecordError(f'pre_step {i + 1} failed: {str(exc)[:180]}') from None
+    if not include_auth:
+        if steps:
+            director.wait(0.5)
+        # Clear setup telemetry completely before filming starts
+        director.events.clear()
+        director.cursor.clear()
+        director.idle.clear()
+        director.navigated = False
+        film.start()
+        director.wait(0.9)
+    return problems
+
+
+def find_idle_gaps(start, end, events=(), cursor=(), dom_changes=(), threshold=2.0, margin=0.25):
+    """Find dead-air stretches (> threshold seconds with no pointer/scroll/DOM activity).
+
+    Returns wall-clock (a, b) spans suitable for `_timeline()` compression.
+    """
+    if end - start <= threshold:
+        return []
+    active = []
+    for ev in events or ():
+        if not isinstance(ev, dict) or ev.get('t') is None:
+            continue
+        t0 = float(ev['t'])
+        t1 = float(ev.get('t1') if ev.get('t1') is not None else t0)
+        active.append((max(start, t0 - 0.15), min(end, t1 + 0.35)))
+
+    prev_c = None
+    for sample in cursor or ():
+        if not isinstance(sample, (list, tuple)) or len(sample) < 3:
+            continue
+        ct, cx, cy = float(sample[0]), float(sample[1]), float(sample[2])
+        if prev_c is not None:
+            dist = math.hypot(cx - prev_c[1], cy - prev_c[2])
+            # Works for both pixel coords (>= 4px) and normalized coords (>= 0.003)
+            moved = dist >= (4.0 if max(abs(cx), abs(cy)) > 2.0 else 0.003)
+            if moved and ct > prev_c[0]:
+                active.append((max(start, prev_c[0]), min(end, ct + 0.1)))
+        prev_c = (ct, cx, cy)
+
+    for dt in dom_changes or ():
+        try:
+            ts = float(dt)
+        except (TypeError, ValueError):
+            continue
+        if start <= ts <= end:
+            active.append((max(start, ts - 0.1), min(end, ts + 0.25)))
+
+    # Merge overlapping activity intervals
+    merged = []
+    for a, b in sorted(active):
+        if b <= start or a >= end:
+            continue
+        if merged and a <= merged[-1][1] + 0.05:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+
+    gaps = []
+    cursor_t = start
+    for a, b in merged:
+        if a - cursor_t > threshold:
+            ga = cursor_t + margin
+            gb = a - margin
+            if gb - ga > 0.45:
+                gaps.append((ga, gb))
+        cursor_t = max(cursor_t, b)
+    if end - cursor_t > threshold:
+        ga = cursor_t + margin
+        gb = end - margin
+        if gb - ga > 0.45:
+            gaps.append((ga, gb))
+    return gaps
 
 
 def _timeline(start, end, idle):
@@ -376,8 +518,9 @@ def contact_strip(clip, out_path, length, tiles=8):
     return out_path
 
 
-def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda message: None):
-    """Open url, perform steps, and write <name>.mp4 + <name>.events.json (+ a thumbnail strip)."""
+def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda message: None,
+           storage_state_path=None, pre_steps=None, include_auth=False, auto_trim_idle=False):
+    """Open url, perform optional pre_steps + steps, and write <name>.mp4 + <name>.events.json."""
     from urllib.parse import urlparse
     parsed = urlparse(str(url))
     if parsed.scheme not in ('http', 'https') or not parsed.netloc:
@@ -387,16 +530,23 @@ def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda 
     if not isinstance(steps, list):
         raise ValueError('steps must be a list, e.g. [{"scroll":"down"},{"click":"Pricing"}]')
     steps = [s for s in steps if isinstance(s, dict)][:MAX_STEPS]
+    storage_state = _validate_storage_state(storage_state_path) if storage_state_path else None
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     shape = MOBILE if mobile else DESKTOP
     viewport = {'width': shape['width'], 'height': shape['height']}
     workdir = Path(tempfile.mkdtemp(prefix='ideacut-rec-'))
     done, problems = [], []
+    dom_changes = []
     try:
         with render._PinnedProxy() as proxy, render.chromium(proxy=proxy, device_scale=shape['scale']) as browser:
-            context = browser.new_context(viewport=viewport, device_scale_factor=shape['scale'], is_mobile=mobile, has_touch=mobile,
-                                          accept_downloads=False, service_workers='block', locale='en-US')
+            ctx_opts = {
+                'viewport': viewport, 'device_scale_factor': shape['scale'], 'is_mobile': mobile,
+                'has_touch': mobile, 'accept_downloads': False, 'service_workers': 'block', 'locale': 'en-US',
+            }
+            if storage_state is not None:
+                ctx_opts['storage_state'] = storage_state
+            context = browser.new_context(**ctx_opts)
             try:
                 context.route('**/*', lambda route: route.continue_() if render._reachable(route.request.url) else route.abort())
                 context.route_web_socket('**/*', lambda ws: ws.close())
@@ -421,8 +571,13 @@ def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda 
                 director = _Director(page, viewport, mobile)
                 director.navigated = False
                 film = _Film(page, workdir, viewport['width'], viewport['height'], shape['scale'])
-                film.start()
-                director.wait(0.9)
+                pre_problems = _run_pre_steps(director, pre_steps, film, include_auth=bool(include_auth), progress=progress)
+                problems.extend(pre_problems)
+                if auto_trim_idle:
+                    try:
+                        page.evaluate(DOM_OBSERVER_JS)
+                    except Exception:
+                        pass
                 start = time.time()
                 director.cursor.append([start, round(director.x, 1), round(director.y, 1)])
                 deadline = start + MAX_SECONDS
@@ -441,6 +596,11 @@ def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda 
                         raise RecordError(f'step {i + 1} {json.dumps(step, ensure_ascii=False)[:100]} failed: {str(exc)[:240]}') from None
                 director.wait(1.1)
                 end = time.time()
+                if auto_trim_idle:
+                    try:
+                        dom_changes = page.evaluate('() => window.__icDomTicks || []') or []
+                    except Exception:
+                        dom_changes = []
                 film.stop()
                 final_url = page.url
             finally:
@@ -449,7 +609,12 @@ def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda 
         if len(frames) < 5:
             raise RecordError('the browser produced no video frames')
         progress('Encoding the take…')
-        to_film, length = _timeline(start, end, director.idle)
+        idle_spans = list(director.idle)
+        if auto_trim_idle:
+            idle_spans.extend(find_idle_gaps(start, end, director.events, director.cursor, dom_changes))
+        raw_len = max(0.0, end - start)
+        to_film, length = _timeline(start, end, idle_spans)
+        trimmed_idle = round(max(0.0, raw_len - length), 2)
         clip = out_dir / f'{name}.mp4'
         count = _encode([f for f in frames if f[0] <= end + 0.05], to_film, length, clip)
         rel = lambda wall: round(min(length, max(0.0, to_film(wall))), 3)
@@ -463,6 +628,7 @@ def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda 
         cursor = [[rel(w), round(x / viewport['width'], 4), round(y / viewport['height'], 4)] for w, x, y in director.cursor]
         log = {'version': 1, 'source': 'ideacut-recorder', 'url': url, 'final_url': final_url, 'mobile': bool(mobile),
                'viewport': viewport, 'scale': shape['scale'], 'fps': FPS, 'duration': round(count / FPS, 3),
+               'auto_trim_idle': bool(auto_trim_idle), 'idle_trimmed_seconds': trimmed_idle,
                'cursor': cursor, 'events': events}
         events_path = out_dir / f'{name}.events.json'
         events_path.write_text(json.dumps(log, ensure_ascii=False), encoding='utf-8')
@@ -477,6 +643,7 @@ def record(url, steps, out_dir, name='recording', mobile=False, progress=lambda 
                 summary.append(f"{e['t']:.1f}s page → {e.get('title') or e['url']}")
         return {'clip': str(clip), 'events': str(events_path), 'strip': str(strip), 'duration': log['duration'],
                 'width': round(viewport['width'] * shape['scale']) // 2 * 2, 'height': round(viewport['height'] * shape['scale']) // 2 * 2,
-                'steps_done': len(done), 'timeline': summary, **({'warnings': problems} if problems else {})}
+                'steps_done': len(done), 'idle_trimmed_seconds': trimmed_idle, 'timeline': summary,
+                **({'warnings': problems} if problems else {})}
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

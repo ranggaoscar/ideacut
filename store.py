@@ -302,6 +302,13 @@ class Store:
                 scene['images'] = [one(ref) for ref in scene['images']]
             if scene.get('clip') and scene['clip'] not in assets:
                 scene['clip'] = self._import_clip(folder, scene['clip'], assets)
+            for side in ('left', 'right'):
+                panel = scene.get(side)
+                if isinstance(panel, dict):
+                    if panel.get('image'):
+                        panel['image'] = one(panel['image'])
+                    if panel.get('clip') and panel['clip'] not in assets:
+                        panel['clip'] = self._import_clip(folder, panel['clip'], assets)
         model.fit_clips(project, assets)
         music = project.get('music') or {}
         if music.get('style') == 'file':

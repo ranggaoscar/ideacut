@@ -14,8 +14,20 @@ THEMES = ('midnight', 'noir', 'aurora', 'ember', 'paper', 'cloud')
 TRANSITIONS = ('fade', 'slide', 'zoom', 'wipe', 'none')
 MOTIONS = ('auto', 'rise', 'fade', 'zoom', 'drift', 'still')
 EASINGS = ('smooth', 'snappy', 'linear')
-MUSIC = ('none', 'ambient', 'pulse', 'file')
+MUSIC_MOODS = ('tech-launch', 'lofi-tutorial', 'hype-trend', 'cinematic', 'upbeat-short', 'minimal-corp')
+MUSIC = ('none', 'ambient', 'pulse', *MUSIC_MOODS, 'file')
 LANGUAGES = ('en', 'id')
+CAPTION_STYLES = ('off', 'clean', 'bold-pop', 'karaoke')
+BROLL_MOTIONS = ('ken-burns', 'zoom-in', 'zoom-out', 'drift-left', 'drift-right', 'still')
+SCRIM_MODES = ('dark', 'subtle', 'none')
+FRAMES = ('browser', 'macos', 'phone', 'none')
+BACKDROPS = ('auto', 'gradient', 'studio', 'sunset', 'ocean', 'none')
+TTS_PROVIDERS = ('auto', 'edge', 'elevenlabs', 'gemini', 'google', 'kokoro', 'hermes')
+VOICE_PRESETS = (
+    'id-female-natural', 'id-male-casual', 'id-pro-narrator', 'id-energetic',
+    'en-founder', 'en-energetic', 'en-studio-female', 'en-casual-female',
+)
+SFX_KINDS = ('whoosh', 'click', 'pop', 'ding', 'rise')
 ICONS = ('sparkles', 'bolt', 'shield', 'chart', 'clock', 'heart', 'code', 'globe', 'lock', 'rocket', 'check', 'star',
          'users', 'layers', 'wand', 'play', 'cursor', 'image', 'mic', 'search', 'chat', 'dollar', 'phone', 'edit',
          'download', 'link')
@@ -28,7 +40,7 @@ SCENES = {
     'title': {'headline': T(140), 'kicker': T(60), 'text': T(260), 'align': ('enum', ('center', 'left')), 'logo': ('image',)},
     'statement': {'headline': T(220), 'kicker': T(60), 'text': T(260)},
     'showcase': {'image': ('image',), 'headline': T(120), 'text': T(260), 'step': T(30), 'url': T(120), 'label': T(60),
-                 'frame': ('enum', ('browser', 'phone', 'none')), 'layout': ('enum', ('left', 'right', 'center')),
+                 'frame': ('enum', FRAMES), 'backdrop': ('enum', BACKDROPS), 'layout': ('enum', ('left', 'right', 'center')),
                  'focus': ('box',), 'cursor': ('point',), 'scroll': ('unit',)},
     'features': {'headline': T(120), 'text': T(200), 'items': ('items', {'title': T(60), 'text': T(150), 'icon': ('enum', ICONS)}, 6)},
     'steps': {'headline': T(120), 'kicker': T(60), 'text': T(200), 'items': ('items', {'title': T(70), 'text': T(150)}, 6)},
@@ -40,12 +52,21 @@ SCENES = {
     'outro': {'headline': T(140), 'text': T(260), 'cta': T(40), 'url': T(80), 'logo': ('image',)},
     # a screen recording or imported video clip, filmed with an automatic camera
     'screen': {'clip': ('clip',), 'headline': T(120), 'text': T(260), 'step': T(30), 'url': T(120),
-               'frame': ('enum', ('browser', 'phone', 'none')), 'trim': ('range',), 'speed': ('number', 0.25, 4.0),
+               'frame': ('enum', FRAMES), 'backdrop': ('enum', BACKDROPS), 'trim': ('range',), 'speed': ('number', 0.25, 4.0),
                'zoom': ('zoom',), 'cursor': ('bool',), 'crop': ('box',)},
+    # v2.0 general content scenes: B-roll, trend/news card, and two-panel split comparison
+    'broll': {'clip': ('clip',), 'image': ('image',), 'kicker': T(60), 'headline': T(140), 'text': T(240),
+              'motion': ('enum', BROLL_MOTIONS), 'scrim': ('enum', SCRIM_MODES), 'position': T(30),
+              'trim': ('range',), 'speed': ('number', 0.25, 4.0)},
+    'news_card': {'headline': T(180), 'excerpt': T(340), 'highlight': T(120), 'source': T(80), 'date': T(40),
+                  'url': T(160), 'image': ('image',), 'kicker': T(60), 'badge': T(40)},
+    'split': {'headline': T(120), 'kicker': T(60), 'left': ('panel',), 'right': ('panel',),
+              'divider': T(24), 'ratio': ('number', 0.3, 0.7)},
 }
 REQUIRED = {'title': ('headline',), 'statement': ('headline',), 'showcase': ('image',), 'features': ('items',),
             'steps': ('items',), 'stats': ('items',), 'quote': ('quote',), 'code': ('code',), 'photo': ('image',),
-            'gallery': ('images',), 'outro': ('headline',), 'screen': ('clip',)}
+            'gallery': ('images',), 'outro': ('headline',), 'screen': ('clip',),
+            'broll': (), 'news_card': (), 'split': ('left', 'right')}
 ALIASES = {'title': 'headline', 'heading': 'headline', 'subtitle': 'text', 'sub': 'text', 'body': 'text', 'caption': 'text',
            'description': 'text', 'bullets': 'items', 'cards': 'items', 'eyebrow': 'kicker', 'screenshot': 'image',
            'voiceover': 'narration', 'voice_over': 'narration', 'button': 'cta', 'highlight': 'focus', 'click': 'cursor', 'video': 'clip',
@@ -54,7 +75,13 @@ TYPE_ALIASES = {'hero': 'title', 'intro': 'title', 'cta': 'outro', 'end': 'outro
                 'screenshot': 'showcase', 'feature': 'features', 'list': 'features', 'tutorial': 'steps',
                 'process': 'steps', 'stat': 'stats', 'metrics': 'stats', 'numbers': 'stats', 'testimonial': 'quote',
                 'terminal': 'code', 'image': 'photo', 'text': 'statement', 'wall': 'gallery', 'recording': 'screen',
-                'video': 'screen', 'clip': 'screen', 'screencast': 'screen', 'walkthrough': 'screen'}
+                'video': 'screen', 'clip': 'screen', 'screencast': 'screen', 'walkthrough': 'screen',
+                'b-roll': 'broll', 'b_roll': 'broll', 'footage': 'broll', 'cutaway': 'broll', 'stock': 'broll',
+                'news': 'news_card', 'article': 'news_card', 'card': 'news_card', 'post': 'news_card',
+                'tweet': 'news_card', 'social': 'news_card', 'trend': 'news_card', 'source': 'news_card',
+                'compare': 'split', 'comparison': 'split', 'before_after': 'split', 'before-after': 'split',
+                'versus': 'split', 'vs': 'split', 'side_by_side': 'split'}
+VIDEO_EXTS = ('.mp4', '.webm', '.mov', '.m4v', '.mkv')
 MAX_CLIP_SCENE = 90
 ZOOM_MODES = ('auto', 'off')
 
@@ -217,6 +244,48 @@ def _field(spec, value, name, warn):
             if row:
                 out.append(row)
         return out or None
+    if kind == 'panel':
+        if isinstance(value, str):
+            ref = _clean(value, 600, name, warn)
+            if not ref:
+                return None
+            return {'clip': ref} if ref.lower().endswith(VIDEO_EXTS) else {'image': ref}
+        if not isinstance(value, dict):
+            warn(f'{name}: expected a panel object with image, clip, items or title')
+            return None
+        panel_raw = dict(value)
+        if 'media' in panel_raw and 'image' not in panel_raw and 'clip' not in panel_raw and isinstance(panel_raw['media'], str):
+            mref = panel_raw.pop('media').strip()
+            panel_raw['clip' if mref.lower().endswith(VIDEO_EXTS) else 'image'] = mref
+        if 'screenshot' in panel_raw and 'image' not in panel_raw:
+            panel_raw['image'] = panel_raw.pop('screenshot')
+        if 'video' in panel_raw and 'clip' not in panel_raw:
+            panel_raw['clip'] = panel_raw.pop('video')
+        if 'metrics' in panel_raw and 'items' not in panel_raw:
+            panel_raw['items'] = panel_raw.pop('metrics')
+        if 'bullets' in panel_raw and 'items' not in panel_raw:
+            panel_raw['items'] = panel_raw.pop('bullets')
+        if 'headline' in panel_raw and 'title' not in panel_raw:
+            panel_raw['title'] = panel_raw.pop('headline')
+        pspec = {
+            'label': T(50), 'title': T(100), 'text': T(200),
+            'image': ('image',), 'clip': ('clip',), 'trim': ('range',), 'speed': ('number', 0.25, 4.0),
+            'items': ('items', {'value': T(24), 'label': T(80), 'title': T(60), 'text': T(140)}, 4),
+        }
+        out = {}
+        for pkey, psub in pspec.items():
+            got = _field(psub, panel_raw.get(pkey), f'{name}.{pkey}', warn)
+            if got is not None:
+                out[pkey] = got
+        accent = panel_raw.get('accent')
+        if isinstance(accent, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', accent):
+            out['accent'] = accent.lower()
+        elif accent:
+            warn(f'{name}.accent: expected a colour like #2f5bff; ignored')
+        if not any(out.get(k) for k in ('image', 'clip', 'items', 'title', 'text')):
+            warn(f'{name}: panel needs image, clip, items or title')
+            return None
+        return out
     return None
 
 
@@ -243,6 +312,13 @@ def auto_duration(scene):
         base = 4.0 + min(8.0, len(str(scene.get('code') or '')) / 34)
     elif kind == 'gallery':
         base = 5.5
+    elif kind == 'broll':
+        base = 4.5 + words * 0.12
+    elif kind == 'news_card':
+        extra = len(str(scene.get('excerpt') or '').split())
+        base = 4.2 + (words + extra) * 0.14
+    elif kind == 'split':
+        base = 5.2 + words * 0.1
     elif kind == 'screen':
         return 8.0  # replaced by the clip's real length once it is known (fit_clips)
     else:
@@ -265,6 +341,44 @@ def _scene(raw, index, warn, used):
     if kind not in SCENES:
         raise StoryboardError(f'scene {index + 1}: unknown type {kind!r}. Use one of: {", ".join(SCENES)}')
     spec = SCENES[kind]
+    # Scene-specific forgiving aliases before generic alias mapping
+    if kind == 'broll':
+        if 'media' in raw and 'clip' not in raw and 'image' not in raw and isinstance(raw['media'], str):
+            mref = raw.pop('media').strip()
+            raw['clip' if mref.lower().endswith(VIDEO_EXTS) else 'image'] = mref
+        if isinstance(raw.get('motion'), str):
+            raw['motion'] = {'kenburns': 'ken-burns', 'ken_burns': 'ken-burns', 'zoom': 'zoom-in',
+                             'drift': 'drift-right', 'none': 'still'}.get(raw['motion'].strip().lower(), raw['motion'].strip().lower())
+    elif kind == 'news_card':
+        if 'excerpt' not in raw:
+            for src_k in ('quote', 'text', 'body', 'summary', 'description'):
+                if raw.get(src_k):
+                    raw['excerpt'] = raw.pop(src_k)
+                    break
+        if 'source' not in raw:
+            for src_k in ('publisher', 'domain', 'author', 'outlet', 'site'):
+                if raw.get(src_k):
+                    raw['source'] = raw.pop(src_k)
+                    break
+        if 'highlight' not in raw and raw.get('mark'):
+            raw['highlight'] = raw.pop('mark')
+    elif kind == 'split':
+        if 'left' not in raw and 'before' in raw:
+            raw['left'] = raw.pop('before')
+            if isinstance(raw['left'], dict) and 'label' not in raw['left']:
+                raw['left'] = {'label': 'Before', **raw['left']}
+        if 'right' not in raw and 'after' in raw:
+            raw['right'] = raw.pop('after')
+            if isinstance(raw['right'], dict) and 'label' not in raw['right']:
+                raw['right'] = {'label': 'After', **raw['right']}
+        if 'left' not in raw and 'top' in raw:
+            raw['left'] = raw.pop('top')
+        if 'right' not in raw and 'bottom' in raw:
+            raw['right'] = raw.pop('bottom')
+        if ('left' not in raw or 'right' not in raw) and isinstance(raw.get('panels'), list) and len(raw['panels']) >= 2:
+            panels = raw.pop('panels')
+            raw.setdefault('left', panels[0])
+            raw.setdefault('right', panels[1])
     for alias, real in ALIASES.items():
         if alias in raw and alias not in spec and real not in raw:
             raw[real] = raw.pop(alias)
@@ -279,6 +393,10 @@ def _scene(raw, index, warn, used):
     for key in REQUIRED[kind]:
         if key not in scene:
             raise StoryboardError(f'{where}: "{key}" is required')
+    if kind == 'broll' and not (scene.get('clip') or scene.get('image')):
+        raise StoryboardError(f'{where}: "clip" or "image" is required')
+    if kind == 'news_card' and not (scene.get('headline') or scene.get('excerpt') or scene.get('image')):
+        raise StoryboardError(f'{where}: "headline", "excerpt" or "image" is required')
     if kind == 'gallery' and len(scene['images']) < 2:
         raise StoryboardError(f'{where}: needs at least 2 images')
     narration = _clean(raw.get('narration'), 420, f'{where}.narration', warn)
@@ -362,23 +480,98 @@ def normalize(data):
         project['language'] = language
     elif language:
         warn(f'language: use one of {", ".join(LANGUAGES)}; using the voice provider default')
-    project['captions'] = bool(data.get('captions', False))
+    captions_raw = data.get('captions', 'off')
+    if isinstance(captions_raw, dict):
+        captions_raw = captions_raw.get('style', 'clean' if captions_raw.get('enabled', True) else 'off')
+    if isinstance(captions_raw, bool):
+        project['captions'] = 'clean' if captions_raw else 'off'
+    elif captions_raw is None:
+        project['captions'] = 'off'
+    elif isinstance(captions_raw, str):
+        cval = {'none': 'off', 'false': 'off', 'on': 'clean', 'true': 'clean', 'default': 'clean',
+                'pop': 'bold-pop', 'bold': 'bold-pop', 'bold_pop': 'bold-pop', 'social': 'bold-pop',
+                'word': 'karaoke', 'highlight': 'karaoke'}.get(captions_raw.strip().lower(), captions_raw.strip().lower())
+        if cval in CAPTION_STYLES:
+            project['captions'] = cval
+        else:
+            warn(f'captions: use one of {", ".join(CAPTION_STYLES)}; using off')
+            project['captions'] = 'off'
+    else:
+        project['captions'] = 'clean' if captions_raw else 'off'
     project['progress'] = data.get('progress', True) is not False
+    sfx = data.get('sfx', False)
+    if isinstance(sfx, dict):
+        project['sfx'] = bool(sfx.get('enabled', True))
+    else:
+        project['sfx'] = bool(sfx)
     music = data.get('music', 'ambient')
     if isinstance(music, str):
-        music = {'style': music}
-    if not isinstance(music, dict) or music.get('style', 'ambient') not in MUSIC:
+        music = {'style': music.strip().lower()}
+    if isinstance(music, dict) and 'mood' in music and 'style' not in music:
+        music = {**music, 'style': music['mood']}
+    if not isinstance(music, dict) or str(music.get('style', 'ambient')).strip().lower() not in MUSIC:
         warn(f'music: use one of {", ".join(MUSIC)}; using ambient')
         music = {'style': 'ambient'}
+    style = str(music.get('style', 'ambient')).strip().lower()
     volume = music.get('volume', 0.5)
-    project['music'] = {'style': music.get('style', 'ambient'), 'volume': float(volume) if _unit(volume) else 0.5}
+    project['music'] = {'style': style, 'volume': float(volume) if _unit(volume) else 0.5}
     if music.get('file'):
         project['music']['file'] = str(music['file'])[:600]
+    if isinstance(music.get('track'), str) and music['track'].strip():
+        project['music']['track'] = music['track'].strip()[:120]
     voice = data.get('voice', False)
-    if isinstance(voice, dict):
-        project['voice'] = {'enabled': bool(voice.get('enabled', True))}
+    if isinstance(voice, str):
+        raw_v = voice.strip()
+        low_v = raw_v.lower()
+        if low_v in ('', 'false', 'none', 'off'):
+            project['voice'] = {'enabled': False}
+        elif low_v in ('true', 'on'):
+            project['voice'] = {'enabled': True}
+        elif low_v in VOICE_PRESETS:
+            project['voice'] = {'enabled': True, 'preset': low_v}
+        else:
+            project['voice'] = {'enabled': True, 'name': raw_v[:80]}
+    elif isinstance(voice, dict):
+        vout = {'enabled': bool(voice.get('enabled', True))}
+        preset = voice.get('preset')
+        if isinstance(preset, str) and preset.strip():
+            pl = preset.strip().lower()
+            if pl in VOICE_PRESETS:
+                vout['preset'] = pl
+            else:
+                warn(f'voice.preset: {preset!r} is not one of {", ".join(VOICE_PRESETS)}; ignored')
         if isinstance(voice.get('name'), str) and voice['name'].strip():
-            project['voice']['name'] = voice['name'].strip()[:80]
+            raw_name = voice['name'].strip()[:80]
+            if 'preset' not in vout and raw_name.lower() in VOICE_PRESETS:
+                vout['preset'] = raw_name.lower()
+            else:
+                vout['name'] = raw_name
+        provider = voice.get('provider')
+        if isinstance(provider, str) and provider.strip():
+            pr = provider.strip().lower()
+            if pr in TTS_PROVIDERS:
+                vout['provider'] = pr
+            else:
+                warn(f'voice.provider: {provider!r} is not one of {", ".join(TTS_PROVIDERS)}; using auto')
+        rate = voice.get('rate')
+        if isinstance(rate, (int, float)) and not isinstance(rate, bool) and math.isfinite(rate):
+            pct = round((float(rate) - 1.0) * 100)
+            pct = max(-50, min(100, pct))
+            vout['rate'] = f'{pct:+d}%'
+        elif isinstance(rate, str) and rate.strip():
+            m = re.fullmatch(r'([+-]?\d{1,3})%', rate.strip())
+            if m and -50 <= int(m.group(1)) <= 100:
+                vout['rate'] = f'{int(m.group(1)):+d}%'
+            else:
+                warn('voice.rate: expected a percentage like +10% or -5% (or multiplier 0.5..2.0); ignored')
+        pitch = voice.get('pitch')
+        if isinstance(pitch, str) and pitch.strip():
+            m = re.fullmatch(r'([+-]?\d{1,2})Hz', pitch.strip(), re.I)
+            if m and -50 <= int(m.group(1)) <= 50:
+                vout['pitch'] = f'{int(m.group(1)):+d}Hz'
+            else:
+                warn('voice.pitch: expected a value like +2Hz or -4Hz; ignored')
+        project['voice'] = vout
     else:
         project['voice'] = {'enabled': bool(voice)}
     used = set()
@@ -404,16 +597,21 @@ def clip_span(scene, meta):
 
 
 def fit_clips(project, assets):
-    """Time screen scenes by their clip: (end - start) / speed, unless a duration was set by hand."""
+    """Time screen/broll scenes by their clip: (end - start) / speed, unless a duration was set by hand."""
     for scene in project['scenes']:
-        if scene['type'] != 'screen':
+        if scene['type'] not in ('screen', 'broll'):
             continue
         meta = assets.get(scene.get('clip'))
         if not meta or not meta.get('duration'):
             continue
         start, end = clip_span(scene, meta)
         if scene.get('duration_auto'):
-            scene['duration'] = round(min(float(MAX_CLIP_SCENE), max(1.5, (end - start) / scene.get('speed', 1.0))), 2)
+            raw_dur = (end - start) / scene.get('speed', 1.0)
+            if scene['type'] == 'broll' and not scene.get('trim'):
+                narration = len(str(scene.get('narration') or '').split())
+                cap = max(10.0, 1.2 + narration / 2.5) if narration else 10.0
+                raw_dur = min(raw_dur, cap)
+            scene['duration'] = round(min(float(MAX_CLIP_SCENE), max(1.5, raw_dur)), 2)
     return project
 
 
@@ -425,6 +623,10 @@ def images(project):
             if scene.get(key):
                 out.append(scene[key])
         out.extend(scene.get('images') or [])
+        for side in ('left', 'right'):
+            panel = scene.get(side)
+            if isinstance(panel, dict) and panel.get('image'):
+                out.append(panel['image'])
     return out
 
 
@@ -443,7 +645,7 @@ def _find(project, ref):
     raise StoryboardError(f'scene {ref!r} not found; refer to scenes by number (1..{len(scenes)}) or id')
 
 
-PROJECT_FIELDS = ('title', 'ratio', 'theme', 'accent', 'brand', 'url', 'language', 'captions', 'progress', 'music', 'voice')
+PROJECT_FIELDS = ('title', 'ratio', 'theme', 'accent', 'brand', 'url', 'language', 'captions', 'progress', 'music', 'sfx', 'voice')
 
 
 def apply(project, ops):

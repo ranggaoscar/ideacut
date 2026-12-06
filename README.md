@@ -1,136 +1,160 @@
-<p align="center"><img src="assets/brand/covers/readme-hero.png" alt="IDEA CUT — Turn conversations into cinematic videos" width="100%"></p>
+![IDEA CUT — Turn conversations into cinematic videos](assets/brand/covers/readme-hero.png)
 
 # IDEA CUT
 
-**The creative video studio inside Hermes.**
+**The agentic video production studio inside Hermes.**
 
-Turn conversations into cinematic videos. Create tutorials, product demos and presentations from chat, screenshots and screen recordings — then refine them by hand.
+Turn conversations into cinematic product demos, tutorials, and trend-driven social videos — with real browser recordings, royalty-free B-roll, EN/ID voice-overs, word-level kinetic captions, mood music, SFX, and a live Desktop editor.
 
-Created by **ROCK** · MIT · v1.2
+Created by **ROCK** · MIT · **v2.0.0**
 
 ## A look inside
 
 ![Gallery](assets/brand/screenshots/01-gallery.png)
 ![Studio](assets/brand/screenshots/02-studio.png)
-Gallery and Studio images are native v1.1 captures of the retained workspace, not screenshots of new v1.2 clip controls.
+*Gallery home and Studio workspace inside Hermes Desktop.*
 
 ![Real screen recording output](assets/brand/screenshots/03-export.png)
-Actual v1.2 demo output. [Brand assets](assets/brand/) · [Installation](docs/INSTALL.md)
+*Real screen-recorded walkthrough exported directly to MP4.*
 
+![v2.0 macOS product demo](assets/brand/screenshots/04-v2-macos-demo.png)
+*v2.0 16:9 product demo export: `macos` browser chrome, warm `gradient` backdrop, synthetic cursor, and synced `clean` captions.*
 
-**Status: v1.2.0 — AI video and tutorial studio.** Real browser recordings and editable video scenes join the gallery, image scenes, narration, music and Full HD export. Real-clip playback and recording/export have been exercised; integrated v1.2 native Desktop click-through remains unverified. Voice-over uses an internal Hermes TTS import.
-Read [Known limits](#known-limits) before relying on it. See
-[release review](docs/RELEASE-REVIEW.md) for the full audit.
+![v2.0 9:16 trend and social showcase](assets/brand/screenshots/05-v2-trend-showcase.png)
+*v2.0 9:16 vertical trend export: `news_card` highlight sweep, `broll` with `bold-pop` word-level captions, and `split` comparison.*
 
-You describe the video in chat. Hermes studies your product, writes a storyboard and builds the video. It appears in the IDEA CUT gallery; you open it, change anything by hand or by asking, and export an MP4.
+[Brand assets](assets/brand/) · [v2.0 Workflows](docs/V2.0-WORKFLOWS.md) · [Installation](docs/INSTALL.md)
 
-**Hermes is the AI. IDEA CUT is the creative workspace.** There is exactly one place to talk: Hermes Chat. The IDEA CUT page is a gallery and an editor — it has no chat box of its own, and nothing in it is sent anywhere without you pressing send in the real chat.
+**Status: v2.0.0 — Full agentic video studio for product demos & social content.** Ten agent tools, 15 typed scenes, zero-API-key EN/ID voice-over with word timestamps, mood music + CC0 SFX with FFmpeg auto-ducking, word-level kinetic captions, Smart Recorder v2, and local 720p / 1080p / 4K MP4 export — 100% backward compatible with v1.2 projects. Read [Known limits](#known-limits) before relying on it.
 
-```
-You:    Make a 45-second launch video using these ART Rent Car screenshots. Show the fleet and how to book.
-Hermes: (reads supplied images → writes scenes → renders a contact sheet → exports)
-        MEDIA: …/art-rent-car-website-tour.mp4
-```
+You describe the video in chat. Hermes researches, captures, writes a storyboard, previews frames, and renders the video. It appears in the IDEA CUT gallery; you open it, tweak anything by hand or by asking, and export an MP4.
+
+**Hermes is the AI. IDEA CUT is the creative workspace.** There is one place to talk: Hermes Chat. The IDEA CUT page is a gallery and an editor — it has no chat box of its own, and nothing in it is sent anywhere without you pressing send in the real chat.
+
+## What's new in v2.0
+
+- **Multi-provider EN & ID voice-over bank:** `edge` zero-API-key default (`edge-tts`) plus BYOK `elevenlabs`, `gemini`, `google`, and optional local CPU `kokoro`, with 8 curated voice presets (`id-female-natural`, `id-male-casual`, `id-pro-narrator`, `id-energetic`, `en-founder`, `en-energetic`, `en-studio-female`, `en-casual-female`) and per-word timestamps (`<scene>_words.json`).
+- **Music mood catalog, CC0 SFX & auto-ducking:** Structured `assets/audio/catalog.json` with 6 moods (`tech-launch`, `lofi-tutorial`, `hype-trend`, `cinematic`, `upbeat-short`, `minimal-corp`), local user drop-in tracks, offline procedural fallback (`ambient`, `pulse`), 5 bundled CC0 SFX (`whoosh`, `click`, `pop`, `ding`, `rise`), and FFmpeg `sidechaincompress` auto-ducking under narration.
+- **Word-level kinetic captions:** Project-level `captions` (`off`, `clean`, `bold-pop`, `karaoke`) rendered directly inside `desktop/player.js` with safe-zone positioning across `9:16`, `4:5`, `1:1`, and `16:9`.
+- **3 new typed scenes + Studio controls:** `broll` (Ken Burns/drift full-bleed clip or photo with scrim), `news_card` (article/repo card with source badge and animated highlighter sweep), and `split` (side-by-side or stacked comparison), all editable from the Studio sidebar.
+- **Smart Recorder v2:** Authenticated recording support via `storage_state_path` and `pre_steps` (with `include_auth: false` default so setup/login is never filmed or logged), telemetry-based `auto_trim_idle`, `macos` window chrome, and `gradient` studio backdrops.
+- **3 new content-creation tools:** `ideacut_fetch_media` (keyless Wikimedia Commons & Internet Archive + optional Pexels/Pixabay B-roll with saved license JSON), `ideacut_clip_highlights` (FFmpeg audio-energy + transcript highlight ranking), and `ideacut_trend_capture` (clean URL screenshot + structured headline/excerpt extraction for `news_card`).
+
+See [docs/V2.0-WORKFLOWS.md](docs/V2.0-WORKFLOWS.md) for full end-to-end SaaS Product Launch (16:9 EN) and Vertical Trend Breakdown (9:16 ID) workflows.
 
 ## How it works
 
-### Capture from the source that fits the story
+### Capture or source from what fits the story
 
-- **Website/web app:** `ideacut_record` executes agent-authored click, scroll, hover, typing and navigation steps on a public page. Real footage and its interaction log drive cinematic camera motion and cursor highlights.
-- **Desktop software, IDE and terminal tutorials:** use an available, authorized host recording/control tool, then import its recording. Native desktop control is not built into IDEA CUT.
-- **Android/iOS:** import device or emulator screen recordings. Automatic control requires separate host tooling; IDEA CUT does not provision it.
-- **Existing footage:** MP4/WebM/MOV clips can become `screen` scenes through Chat or the Studio's **Screen recording…** picker. Trim, speed, normalized crop, camera zoom, framing and scene text are editable. Automatic cursor/camera tracking requires an interaction log; ordinary imported footage has none.
+- **Website / web app demos:** `ideacut_record` drives headless Chromium at HiDPI 30 fps with click, scroll, hover, typing, and navigation steps, optional `storage_state_path` / `pre_steps`, and `auto_trim_idle: true`. Real footage and its interaction log drive automatic camera push-ins and cursor ripples.
+- **Trend & social breakdowns:** `ideacut_trend_capture` extracts clean cropped article/repo screenshots + structured metadata for `news_card`, while `ideacut_fetch_media` downloads royalty-free B-roll with attribution JSON for `broll` and `split` scenes.
+- **Existing footage & highlights:** Import local MP4/WebM/MOV clips into `screen` or `broll`, or run `ideacut_clip_highlights` to find top `trim: [start, end]` segments by audio energy and transcript markers.
+- **Desktop software & mobile:** Use an authorized host recording tool or device recording and import the footage into `screen` scenes; IDEA CUT does not control native desktop or mobile OS UIs.
 
-Hermes chooses an actually available capture route, records or imports, creates scenes, previews, edits and exports. If capture/control access is unavailable, import a user-provided recording instead of claiming automation.
+1. **Describe** — say what the video is about in Hermes Chat. In the IDEA CUT page, **Create with Hermes** opens a chat and places the caret in the composer.
+2. **Capture & source** — Hermes records web flows, captures trend pages, or fetches royalty-free B-roll through validated public-IP network connections.
+3. **Create** — Hermes writes a storyboard of typed scenes. The project appears in the IDEA CUT gallery immediately.
+4. **Collaborate** — play the live preview, edit copy, timing, captions, voice preset, music mood, SFX, and scene framing in Studio, or press **Edit with Hermes** (shared undo/redo across Chat and Desktop).
+5. **Export** — render frame-accurate H.264/AAC MP4 (720p, 1080p, or 4K) in `16:9`, `9:16`, `1:1`, or `4:5` with narration, auto-ducked music, SFX, and synced captions.
 
-1. **Describe** — say what the video is about in any Hermes chat. In the IDEA CUT page, **Create with Hermes** opens a chat and leaves the caret in its composer.
-2. **Explore & capture** — Hermes opens the page in headless Chromium, screenshots it and reads its headings and buttons. Every connection goes through a validating proxy: names are resolved once, private/loopback/LAN/metadata answers are refused and the browser is pinned to the address that was checked. Only capture pages the user asked about.
-3. **Create** — Hermes writes a storyboard of *typed scenes*. The video appears in the IDEA CUT page straight away.
-4. **Collaborate** — play the live preview, edit words, order, timing, theme, music; or press **Edit with Hermes**, which puts the exact project, revision and scene into the chat composer (unsent). Both edit the same project; undo/redo covers both.
-5. **Export** — MP4 (H.264, 30 fps) in 720p, 1080p or 4K, landscape, vertical, square or portrait, with music and optional voice-over. The project stays editable.
-
-## The page
-
-- **Gallery home.** One card per project: the real first frame, the title, scenes, running time, format, and whether it is a `draft`, `edited`, `exported`, or still `rendering`. Status is read from the project store and the project's own export folder — nothing is guessed from a button press.
-- **Studio.** Click a card to open it: preview, scene list, timing, per-scene composition, theme, music, voice-over, undo/redo and export. **Library** returns to the gallery to pick another video.
-- **Handoff.** Both chat actions use the supported Desktop doors (`host.newChat`, `host.composer`): the page never mounts a second composer and never ships the message. `@ideacut` is not used because Desktop exposes no plugin mention contract.
-
-## The idea that keeps it simple
-
-A storyboard never says where pixels go. It only says what each scene **is** and what it **says**:
-
-| Scene | What you get |
-|---|---|
-| `title` / `outro` | Big animated headline, call-to-action button |
-| `showcase` | A screenshot in a browser or phone frame with a 3D camera move. Tall pages scroll by themselves; `focus`/`crop` zooms into an area; `cursor` moves a pointer there and clicks |
-| `features` · `steps` · `stats` | Cards, a numbered walkthrough, counting numbers |
-| `statement` · `quote` | One strong sentence; a testimonial |
-| `code` | A terminal or editor window that types |
-| `photo` · `gallery` | A full-bleed picture; an isometric wall of screenshots |
-
-Layout, typography, easing, camera and transitions are designed once, inside the player. Six themes (`midnight`, `noir`, `aurora`, `ember`, `paper`, `cloud`) plus your brand colour.
-
-**Every scene can also be art-directed**, so a video is not one template repeated. A scene takes an optional `design` block — `x`/`y` shift, `scale`, `rotate`, an entrance (`motion`: rise, fade, zoom, drift), `easing`, its own `accent`, and `crop` for screenshots. The agent can write it; the editor exposes the same values as sliders, and both go through the same project store, so the preview and the exported file agree.
-
-**One visual renderer.** `desktop/player.js` draws frames from time. The Desktop page plays it live; the exporter asks headless Chrome for exact timestamps and pipes frames to FFmpeg. This shares visual logic, not a proven pixel-identical native playback guarantee. Preview is silent; exported narration can extend scene durations.
-
-## Agent tools
+## Agent tools (10)
 
 | Tool | Does |
 |---|---|
-| `ideacut_capture` | Screenshot a public page (desktop or mobile) and describe what is on it |
-| `ideacut_record` | Record real browser interactions and an interaction log |
-| `ideacut_create` | Create a project from a storyboard |
-| `ideacut_edit` | Change scenes or project settings |
-| `ideacut_get` | Read the project as it is now, including manual edits |
-| `ideacut_preview` | Render a contact sheet so the agent can check its own work |
-| `ideacut_export` | Render the MP4 |
+| `ideacut_capture` | Screenshot a public web page (desktop or mobile) and return headings, buttons, and normalized focus/cursor boxes |
+| `ideacut_record` | Record HiDPI 30 fps browser walkthrough + interaction log (`storage_state_path`, `pre_steps`, `include_auth: false` default, `auto_trim_idle`) |
+| `ideacut_fetch_media` | Search & download royalty-free B-roll video clips and photos (Wikimedia Commons & Internet Archive keyless; optional Pexels/Pixabay) with saved license JSON |
+| `ideacut_clip_highlights` | Analyze a local video via FFmpeg audio energy/silence + optional transcript chunks to return ranked `trim: [start, end]` highlights |
+| `ideacut_trend_capture` | Capture clean cropped screenshot + headline, source domain, date, badge, and excerpt from a public URL for `news_card` scenes |
+| `ideacut_create` | Create a project from a typed storyboard (appears immediately in Hermes Desktop) |
+| `ideacut_edit` | Revise scenes or project settings (shared undo/redo with Desktop Studio edits) |
+| `ideacut_get` | Read the current project state (including manual edits) or list all projects |
+| `ideacut_preview` | Render a contact sheet so the agent can visually verify framing and safe zones before export |
+| `ideacut_export` | Render the final H.264/AAC MP4 (720p, 1080p, or 4K) with narration, auto-ducked music, SFX, and word-level captions |
+
+## Scene types (15)
+
+A storyboard only describes what each scene **is** and what it **says** — layout, typography, camera motion, safe zones, and transitions are handled inside the single visual renderer (`desktop/player.js`):
+
+| Scene | Purpose |
+|---|---|
+| `title` / `outro` | Animated headline, kicker, logo, call-to-action pill |
+| `showcase` | Screenshot in `browser`, `macos`, `phone`, or `none` frame with optional `gradient` backdrop, auto-scroll, `focus` zoom, and synthetic `cursor` click |
+| `screen` | Real browser recording or imported MP4/WebM/MOV clip with automatic camera push-ins, cursor ripples, URL tracking, `trim`, `speed`, `crop`, `zoom`, `macos` chrome, and `gradient` backdrop |
+| `broll` | Full-bleed video clip or photo with Ken Burns / zoom / drift motion, dark or subtle scrim, optional kicker/headline, and synced captions |
+| `news_card` | Captured article, release note, GitHub repo, or social post card with source badge and an animated highlighter sweep across key text |
+| `split` | Two-panel comparison layout (side-by-side in `16:9`/`1:1`, stacked in `9:16`/`4:5`) supporting visual vs visual or visual vs key metrics |
+| `features` · `steps` · `stats` | Feature cards, numbered walkthrough rail, animated counting stats |
+| `statement` · `quote` | Bold thesis line; customer testimonial |
+| `code` | Typing terminal or syntax-highlighted editor window |
+| `photo` · `gallery` | Full-bleed picture; 3D isometric screenshot wall |
+
+Six themes (`midnight`, `noir`, `aurora`, `ember`, `paper`, `cloud`), optional per-scene `design` art direction (`x`, `y`, `scale`, `rotate`, `motion`, `easing`, `accent`, `crop`), and four aspect ratios (`16:9`, `9:16`, `1:1`, `4:5`).
+
+## Optional environment variables (BYOK)
+
+None are required — Edge TTS, offline music/SFX, Wikimedia Commons, and Internet Archive work out of the box with zero API keys:
+
+| Variable | Optional capability |
+|---|---|
+| `ELEVENLABS_API_KEY` | Studio narration via ElevenLabs (`voice.provider: "elevenlabs"`) with word timestamp alignment |
+| `GEMINI_API_KEY` | Studio narration via Gemini TTS (`voice.provider: "gemini"`) |
+| `GOOGLE_TTS_API_KEY` | Narration via Google Cloud Text-to-Speech (`voice.provider: "google"`) |
+| `IDEACUT_TTS_PROVIDER` | Override default TTS provider (`auto`, `edge`, `elevenlabs`, `gemini`, `google`, `kokoro`, `hermes`) |
+| `PEXELS_API_KEY` | Additional stock B-roll videos & photos in `ideacut_fetch_media` |
+| `PIXABAY_API_KEY` | Additional stock B-roll videos & photos in `ideacut_fetch_media` |
+| `IDEACUT_BROWSER` | Custom Chromium, Google Chrome, or Microsoft Edge executable path |
+
+Drop custom `.mp3`, `.wav`, `.ogg`, or `.m4a` tracks into `<plugin-data>/ideacut/music/<mood>/` to expand or override any music mood locally.
 
 ## Requirements
 
-- Hermes Agent with Hermes Desktop
-- Google Chrome or Microsoft Edge (already installed on most machines; nothing is downloaded)
-- [FFmpeg](https://ffmpeg.org/download.html) on `PATH`
-- Python packages `Pillow`, `numpy`, `playwright` (declared in `plugin.yaml`)
+- Hermes Agent (`>=0.23.0`) with Hermes Desktop
+- Google Chrome or Microsoft Edge (already installed on most machines)
+- [FFmpeg](https://ffmpeg.org/download.html) (`ffmpeg` and `ffprobe`) on `PATH`
+- Python packages `Pillow`, `numpy`, `playwright` (declared in `plugin.yaml`); optional `edge-tts` for zero-API-key neural voice-over
 
 See [docs/INSTALL.md](docs/INSTALL.md).
 
-## Privacy
+## Privacy & security
 
 - Everything renders locally. No cloud video service, no telemetry, no uploads.
-- Capture loads a page like a visitor through a loopback-only proxy; redirects and subresources are validated per connection and cannot reach private or metadata addresses. WebSockets and service workers are blocked. It does not log in or defeat bot checks, and this is a network boundary inside the process, not an OS sandbox.
-- Voice-over is optional and off by default. When on, each scene's narration line is sent to the text-to-speech provider configured in Hermes. Set the video language (`en` or `id`) and the voice follows it.
-- Built-in music is synthesized locally. Imported assets, fonts, TTS output and separately installed browser/FFmpeg builds retain their own licensing requirements; the source MIT license does not license third-party media.
-- Projects live in the Hermes plugin data folder (`plugin-data/ideacut/projects/<id>/`) as plain JSON plus images.
+- `ideacut_capture`, `ideacut_record`, and `ideacut_trend_capture` run headless Chromium through a loopback-only validating proxy: every hostname is resolved once, private/loopback/LAN/cloud-metadata addresses are refused per connection (including redirects and subresources), and WebSockets and service workers are blocked. This is an in-process network boundary, not an OS sandbox.
+- Authenticated recordings (`storage_state_path`, `pre_steps`) default to `include_auth: false` so login steps are excluded from video frames and telemetry logs. Recording does not bypass bot checks or CAPTCHAs.
+- `ideacut_fetch_media` searches Wikimedia Commons / Internet Archive (or optional Pexels / Pixabay if keys are set) and downloads assets via DNS-pinned public-IP connections into `<plugin-data>/ideacut/projects/<id>/assets/` with attribution metadata.
+- Voice-over is optional and off by default. When enabled, narration text is sent only to the selected TTS provider (`edge-tts` by default, or optional BYOK ElevenLabs / Gemini / Google Cloud, or local CPU `kokoro`).
+- Built-in procedural music and bundled SFX (`assets/audio/sfx/*.wav`) are CC0/locally synthesized. Imported assets, fetched stock media, fonts, TTS output, and separately installed browser/FFmpeg builds retain their own licenses.
+- Projects live in Hermes plugin data (`plugin-data/ideacut/projects/<id>/`) as plain JSON and copied local assets.
 
 ## Development
 
 ```sh
 python scripts/build.py                      # rebuild desktop/plugin.js after editing player.js or page.js
-python -m unittest discover -s tests -t .    # model, tools, preview/export, clips, gallery and security
-node tests/desktop.mjs                       # Desktop module contract and model parity
-hermes plugins validate . --json             # catalog preflight (one TTS warning expected)
+python -m unittest discover -s tests -t .    # full model, sound, captions, recorder, media & security suite
+node tests/desktop.mjs                       # Desktop module contract and Python/JS model parity
+hermes plugins validate . --json             # Hermes plugin manifest, tool & security preflight
 ```
 
 | File | Role |
 |---|---|
-| `model.py` | Storyboard schema, forgiving validation, edit operations |
-| `store.py` | Projects on disk, image import, undo history |
-| `render.py` | Headless-Chrome frames, MP4 export, contact sheets, web capture |
-| `sound.py` | Generated music, voice-over, final mix |
-| `__init__.py` | Hermes tools and Desktop RPCs |
-| `desktop/player.js` | The renderer (scenes, motion, themes) |
-| `desktop/page.js` | The Desktop page: gallery home, studio, chat handoff |
-| `desktop/plugin.js` | Generated: player + page, the single file Hermes Desktop loads |
+| `model.py` | Storyboard schema (15 scenes), captions/voice/SFX config, forgiving validation |
+| `store.py` | Projects on disk, asset import, word-timestamp persistence, undo history |
+| `render.py` | Headless-Chrome frames, MP4 export, contact sheets, SSRF-safe capture & HTTP helpers |
+| `recorder.py` | Smart Recorder v2 (authenticated setup, interaction telemetry, `auto_trim_idle`) |
+| `sound.py` | Multi-provider EN/ID TTS + word timestamps, music catalog, CC0 SFX, auto-ducking |
+| `media.py` | Royalty-free B-roll sourcing, FFmpeg highlight detection, trend URL capture |
+| `__init__.py` | 10 Hermes agent tools and Desktop RPCs |
+| `desktop/player.js` | Single visual renderer (15 scenes, kinetic captions, macOS chrome, backdrops) |
+| `desktop/page.js` | Desktop UI: gallery home, Studio sidebar controls, chat handoff |
+| `desktop/plugin.js` | Generated bundle (`player.js` + `page.js`) loaded by Hermes Desktop |
 
 ## Known limits
 
-- Original clip audio is discarded on import; narration and music are mixed separately. Desktop/mobile control requires external host tools or user-supplied recordings. Recording does not bypass bot checks or authentication.
-- The live preview is silent; music and voice are in the exported file.
-- Render speed depends on the device and scene. Encoding has a 10-minute watchdog, a 2 GiB video-output limit and a 256 MB soundtrack limit; these are guards, not a complete process-tree disk quota.
-- Text looks best with Inter or Segoe UI Variable installed; other systems fall back to their system font.
-- The Desktop page has not been accepted end to end in a native session: its layout, card status and chat handoff were verified in a fixture harness (stubbed host), and manual edit → preview → reopen in the running app is still open. Treat the UI as beta.
-- Voice-over calls Hermes's text-to-speech through an internal module (`tools.tts_tool`). It fails gracefully, but a Hermes release can break it until a public seam exists.
-- Deleting a project from the page is disabled on purpose; projects stay in the plugin data folder.
+- Original clip audio is discarded on import; narration, music, and SFX are mixed separately. Native desktop/mobile OS control requires external host tools or user-supplied recordings. Recording does not bypass bot checks or CAPTCHAs.
+- The live preview in Desktop Studio is silent; music, SFX, and narration are mixed into the exported MP4 (and voice-over can extend scene durations to fit spoken lines).
+- Render speed depends on the host device and scene complexity. Encoding enforces a 10-minute watchdog, a 2 GiB video-output limit, and a 256 MB soundtrack limit; these are safety guards rather than an OS disk quota.
+- Text looks best with Inter or Segoe UI Variable installed; other systems fall back to their system sans-serif font.
+- The Desktop page layout, card status, and chat handoff are verified in a stubbed fixture harness; treat live Desktop Studio click-through as beta.
+- Deleting a project from the Desktop page is disabled on purpose; projects stay in the plugin data folder.
 
 Independent software for Hermes Agent. Hermes/Nous is the host platform, not IDEA CUT's author or endorser.

@@ -1,6 +1,6 @@
-"""IDEA CUT — turn an idea, website or product into a finished video by talking.
+"""IDEA CUT — full agentic video production engine inside Hermes.
 
-Hermes integration only: six agent tools and the RPCs the Desktop page uses.
+Hermes integration only: ten agent tools and the RPCs the Desktop page uses.
 Nothing runs at import or registration time.
 """
 import base64
@@ -17,7 +17,7 @@ from pathlib import Path
 from . import model
 from .store import Store
 
-VERSION = '1.2.0-dev'
+VERSION = '2.0.0'
 
 GUIDE = (
     'You are the creative director. Write a storyboard of typed scenes; IDEA CUT owns layout, typography, camera and motion, '
@@ -34,7 +34,10 @@ GUIDE = (
     'outro{headline, text?, cta?, url?} · '
     'screen{clip, headline?, text?, step?, url?, frame?: browser|phone|none, trim?: {start, end} (seconds of the clip), '
     'speed?: 0.25..4, zoom?: auto|off|1..3 (auto = the camera pushes in on every click/typing and pulls back for scrolls '
-    'and new pages; a number caps how far it zooms), cursor?: true|false, crop?: {x,y,w,h}}. '
+    'and new pages; a number caps how far it zooms), cursor?: true|false, crop?: {x,y,w,h}} · '
+    'broll{clip?|image?, kicker?, headline?, text?, motion?: ken-burns|zoom-in|zoom-out|drift-left|drift-right|still, scrim?: dark|subtle|none, trim?, speed?} (full-bleed footage or still with cinematic drift and captions) · '
+    'news_card{headline?, excerpt?, highlight?, source?, badge?, date?, url?, image?, kicker?} (article/social card with animated highlighter sweep across key text) · '
+    'split{headline?, kicker?, divider?, ratio?: 0.3..0.7, left:{label?, title?, text?, image?, clip?, items?}, right:{label?, title?, text?, image?, clip?, items?}} (side-by-side in 16:9, stacked in 9:16 for before/after or comparisons). '
     'A screen scene plays a real video: clip is the "clip" path from ideacut_record (a recording Hermes made by driving a '
     'browser) or any MP4/WebM/MOV the user gave you. For desktop software, IDE/terminal tutorials, or Android/iOS, '
     'use a host recording/control tool only if it is actually available and authorized; otherwise ask for an existing recording. '
@@ -53,10 +56,12 @@ GUIDE = (
     'there and clicks; both are fractions (0..1) of the image, and ideacut_capture returns ready-made boxes for headings and buttons. '
     'For a tutorial, use one showcase per step with step:"1", cursor and focus. '
     'PROJECT: ratio 16:9 | 9:16 | 1:1 | 4:5 · theme midnight | noir | aurora | ember (dark) | paper | cloud (light) · '
-    'accent "#rrggbb" (use the product\'s brand colour) · brand (small name in the corner) · music ambient | pulse | none · '
-    'language en | id (the language of the video: write ALL on-screen text and narration in it, and the voice-over uses a matching '
-    'voice; default to the language the user writes in, use en when they ask for English) · '
-    'voice true (speaks each scene\'s narration through the user\'s configured TTS provider; only enable when the user asks for voice-over) · captions true.'
+    'accent "#rrggbb" (use the product\'s brand colour) · brand (small name in the corner) · '
+    'music ambient | pulse | tech-launch | lofi-tutorial | hype-trend | cinematic | upbeat-short | minimal-corp | none · '
+    'sfx true|false (automatic transition whooshes, cursor clicks and stat dings) · '
+    'language en | id (write ALL on-screen text and narration in it) · '
+    'voice true | "id-female-natural" | "id-male-casual" | "id-pro-narrator" | "id-energetic" | "en-founder" | "en-energetic" | "en-studio-female" | "en-casual-female" | {enabled, preset?, provider?, rate?, pitch?} · '
+    'captions off | clean | bold-pop | karaoke (synced word-level captions with safe-zone positioning).'
 )
 
 ITEM = {'type': 'object', 'properties': {'title': {'type': 'string'}, 'text': {'type': 'string'}, 'icon': {'type': 'string'},
@@ -68,14 +73,21 @@ SCENE = {'type': 'object', 'required': ['type'], 'properties': {
     'title': {'type': 'string'}, 'step': {'type': 'string'}, 'clip': {'type': 'string'},
     'trim': {'type': 'object', 'properties': {'start': {'type': 'number'}, 'end': {'type': 'number'}}},
     'speed': {'type': 'number'}, 'zoom': {}, 'crop': {'type': 'object', 'properties': {k: {'type': 'number'} for k in 'xywh'}}, 'url': {'type': 'string'}, 'label': {'type': 'string'}, 'cta': {'type': 'string'},
-    'frame': {'enum': ['browser', 'phone', 'none']}, 'layout': {'enum': ['left', 'right', 'center']}, 'align': {'enum': ['center', 'left']},
+    'frame': {'enum': ['browser', 'macos', 'phone', 'none']}, 'backdrop': {'enum': list(model.BACKDROPS)}, 'layout': {'enum': ['left', 'right', 'center']}, 'align': {'enum': ['center', 'left']},
     'focus': {'type': 'object', 'properties': {k: {'type': 'number'} for k in 'xywh'}},
     'cursor': {}, 'scroll': {'type': 'number'},
+    'motion': {'enum': list(model.BROLL_MOTIONS)}, 'scrim': {'enum': list(model.SCRIM_MODES)}, 'position': {'type': 'string'},
+    'excerpt': {'type': 'string'}, 'highlight': {'type': 'string'}, 'source': {'type': 'string'}, 'date': {'type': 'string'}, 'badge': {'type': 'string'},
+    'left': {'type': 'object'}, 'right': {'type': 'object'}, 'divider': {'type': 'string'}, 'ratio': {'type': 'number'},
     'narration': {'type': 'string'}, 'duration': {'type': 'number'}, 'transition': {'enum': list(model.TRANSITIONS)}}}
 PROJECT_PROPS = {
     'title': {'type': 'string'}, 'ratio': {'enum': list(model.RATIOS)}, 'theme': {'enum': list(model.THEMES)},
     'accent': {'type': 'string'}, 'brand': {'type': 'string'}, 'url': {'type': 'string'},
-    'music': {'enum': ['ambient', 'pulse', 'none']}, 'language': {'enum': ['en', 'id']}, 'voice': {'type': 'boolean'}, 'captions': {'type': 'boolean'}}
+    'music': {'description': 'Music style/mood (ambient, pulse, tech-launch, lofi-tutorial, hype-trend, cinematic, upbeat-short, minimal-corp, none) or {style, volume, track?, file?}.'},
+    'sfx': {'type': 'boolean', 'description': 'Enable automatic transition, click, and stat-reveal sound effects.'},
+    'language': {'enum': ['en', 'id']},
+    'voice': {'description': 'true/false, a voice preset id (id-female-natural, id-male-casual, id-pro-narrator, id-energetic, en-founder, en-energetic, en-studio-female, en-casual-female), or {enabled, preset?, provider?, name?, rate?, pitch?}.'},
+    'captions': {'description': 'Caption style: off | clean | bold-pop | karaoke (boolean true/false also accepted).'}}
 PID = {'type': 'string', 'description': 'Project id. Omit to use the most recently edited project.'}
 
 TOOLS = {
@@ -119,13 +131,52 @@ TOOLS = {
                        'placeholder or selector","submit":true?} · {"press":"Enter"} · {"wait":seconds} · {"back":true} · '
                        '{"goto":"https://..."}. Any step can add "label":"short caption" (shown beside the click), '
                        '"zoom":false (do not push in on it), "optional":true (skip it if the element is missing) and '
-                       '"hold":seconds (pause after it). Plan the route first with ideacut_capture so you click real text. '
-                       'Never submit forms that send messages, book, buy or log in, and never click links that leave for '
-                       'WhatsApp, email or payment pages. Only record sites the user asked about. mobile:true films the phone '
-                       'layout. Every connection goes through the same validating proxy as ideacut_capture.',
+                       '"hold":seconds (pause after it). '
+                       'AUTHENTICATED DEMOS: pass storage_state_path (a Playwright storage state JSON with cookies/localStorage) '
+                       'and/or pre_steps (setup/login/cookie-dismiss steps executed BEFORE filming begins). include_auth defaults to '
+                       'false so credentials and setup steps never appear in the exported video or event log. '
+                       'HIGHLIGHT PACING: set auto_trim_idle:true to automatically compress dead-air stretches (> 2.0s with no '
+                       'pointer, scroll or DOM change) into crisp pacing. '
+                       'Plan the route first with ideacut_capture so you click real text. '
+                       'Only record sites the user asked about. mobile:true films the phone layout. '
+                       'Every connection goes through the same validating proxy as ideacut_capture.',
         'parameters': {'type': 'object', 'required': ['url', 'steps'], 'properties': {
             'url': {'type': 'string'}, 'steps': {'type': 'array', 'items': {'type': 'object'}},
-            'mobile': {'type': 'boolean'}, 'name': {'type': 'string'}}}},
+            'mobile': {'type': 'boolean'}, 'name': {'type': 'string'},
+            'storage_state_path': {'type': 'string', 'description': 'Optional path to a Playwright storage_state JSON file for authenticated demos.'},
+            'pre_steps': {'type': 'array', 'items': {'type': 'object'}, 'description': 'Optional setup/login steps run before video capture starts.'},
+            'include_auth': {'type': 'boolean', 'description': 'Default false: keep pre_steps out of the filmed video and telemetry.'},
+            'auto_trim_idle': {'type': 'boolean', 'description': 'Compress long idle stretches (> 2.0s without pointer/scroll/DOM activity).'}}}},
+    'ideacut_fetch_media': {
+        'description': 'Search and download royalty-free B-roll video clips and photos directly into the project asset folder (or captures/media '
+                       'when no project_id is provided) with saved license and attribution metadata. Uses keyless open sources first '
+                       '(Wikimedia Commons, Internet Archive) plus optional Pexels (PEXELS_API_KEY) and Pixabay (PIXABAY_API_KEY). '
+                       'All remote requests and downloads pass through the SSRF-safe DNS-pinned validator with strict MIME and size checks. '
+                       'Drop returned item "path" directly into broll, photo, or split scenes.',
+        'parameters': {'type': 'object', 'required': ['query'], 'properties': {
+            'query': {'type': 'string', 'description': 'Search keywords for B-roll clips or photos.'},
+            'project_id': PID,
+            'kind': {'enum': ['video', 'photo', 'both'], 'description': 'Media type to search (default both).'},
+            'count': {'type': 'integer', 'description': 'Number of files to download (1-8, default 3).'},
+            'source': {'enum': ['auto', 'wikimedia', 'archive', 'pexels', 'pixabay'], 'description': 'Media source (default auto: keyless open sources first).'},
+            'orientation': {'enum': ['landscape', 'portrait', 'square'], 'description': 'Optional preferred orientation for supported sources.'}}}},
+    'ideacut_clip_highlights': {
+        'description': 'Analyze a local video file (screen recording, podcast, demo, or downloaded clip) using FFmpeg audio energy/silence '
+                       'detection and optional transcript chunks, returning ranked highlight time ranges (trim: [start, end]) ready to drop '
+                       'directly into broll or screen scenes.',
+        'parameters': {'type': 'object', 'required': ['video_path'], 'properties': {
+            'video_path': {'type': 'string', 'description': 'Absolute path to a local MP4/WebM/MOV/MKV video file.'},
+            'count': {'type': 'integer', 'description': 'Maximum highlights to return (1-12, default 5).'},
+            'min_duration': {'type': 'number', 'description': 'Minimum highlight length in seconds (default 3.0).'},
+            'max_duration': {'type': 'number', 'description': 'Maximum highlight length in seconds (default 12.0).'},
+            'transcript': {'description': 'Optional transcript string or list of {start, end, text} chunks to boost hook scoring.'}}}},
+    'ideacut_trend_capture': {
+        'description': 'Capture clean cropped screenshots and structured metadata (headline, source domain, excerpt, highlight phrase, date, badge) '
+                       'from one or more public URLs (articles, release notes, GitHub repos, social threads) through the SSRF-safe validating proxy. '
+                       'Each returned item includes a ready-to-use "scene" object for news_card scenes.',
+        'parameters': {'type': 'object', 'required': ['urls'], 'properties': {
+            'urls': {'description': 'One public http(s) URL or a list of up to 6 public URLs.'},
+            'mobile': {'type': 'boolean', 'description': 'Capture mobile layout when true.'}}}},
     'ideacut_preview': {
         'description': 'Render still frames of the project into one contact-sheet image (one frame per scene, or at the given times in '
                        'seconds) and return its path. Look at it to check your own work before telling the user it is ready.',
@@ -224,7 +275,7 @@ def register(ctx):
                                        expected_revision=project['revision'], ops=ops)
             notify(project['id'])
         progress('Mixing sound…', 0.03)
-        audio = sound.track(project, folder / 'audio', folder / 'audio' / 'mix.wav')
+        audio = sound.track(project, folder / 'audio', folder / 'audio' / 'mix.wav', user_music_dir=root() / 'music')
         name = f'{project["id"]}-r{project["revision"]}-{quality}-{time.strftime("%H%M%S")}.mp4'
         out = folder / 'exports' / name
         progress('Rendering frames…', 0.05)
@@ -274,8 +325,54 @@ def register(ctx):
         host = re.sub(r'[^A-Za-z0-9.-]', '-', urlparse(str(args.get('url', ''))).hostname or 'page')[:50].strip('.-') or 'page'
         label = re.sub(r'[^a-z0-9-]+', '-', str(args.get('name') or '').lower()).strip('-')[:30]
         name = f'rec-{host}-{label + "-" if label else ""}{"m-" if args.get("mobile") else ""}{time.strftime("%H%M%S")}'
-        result = recorder.record(str(args.get('url', '')), args.get('steps') or [], s.captures, name, mobile=bool(args.get('mobile')))
+        result = recorder.record(
+            str(args.get('url', '')),
+            args.get('steps') or [],
+            s.captures,
+            name,
+            mobile=bool(args.get('mobile')),
+            storage_state_path=args.get('storage_state_path'),
+            pre_steps=args.get('pre_steps'),
+            include_auth=bool(args.get('include_auth', False)),
+            auto_trim_idle=bool(args.get('auto_trim_idle', False)),
+        )
         return {**result, 'next': 'Check the strip image, then use {"type":"screen","clip": <clip>} in ideacut_create or ideacut_edit.'}
+
+    def t_fetch_media(args):
+        from . import media
+        s = store()
+        pid = args.get('project_id')
+        if pid:
+            dest = s.dir(pid) / 'assets' / 'sourced'
+        else:
+            dest = s.captures / 'media'
+        result = media.fetch_media(
+            str(args.get('query') or ''),
+            dest,
+            kind=args.get('kind') or 'both',
+            count=args.get('count') or 3,
+            source=args.get('source') or 'auto',
+            orientation=args.get('orientation'),
+        )
+        return {**result, 'next': 'Use returned item "path" values in broll, photo, or split scenes.'}
+
+    def t_clip_highlights(args):
+        from . import media
+        result = media.clip_highlights(
+            str(args.get('video_path') or ''),
+            count=args.get('count') or 5,
+            min_duration=args.get('min_duration') or 3.0,
+            max_duration=args.get('max_duration') or 12.0,
+            transcript=args.get('transcript'),
+        )
+        return {**result, 'next': 'Drop any highlight "trim": [start, end] straight into a broll or screen scene.'}
+
+    def t_trend_capture(args):
+        from . import media
+        s = store()
+        urls = args.get('urls') if 'urls' in args else args.get('url')
+        result = media.trend_capture(urls, s.captures / 'trends', mobile=bool(args.get('mobile')))
+        return {**result, 'next': 'Use each returned item "scene" object directly as a news_card scene in ideacut_create or ideacut_edit.'}
 
     def t_preview(args):
         from . import render
@@ -330,7 +427,8 @@ def register(ctx):
         return call
 
     handlers = {'ideacut_create': t_create, 'ideacut_edit': t_edit, 'ideacut_get': t_get, 'ideacut_capture': t_capture,
-                'ideacut_record': t_record, 'ideacut_preview': t_preview, 'ideacut_export': t_export}
+                'ideacut_record': t_record, 'ideacut_fetch_media': t_fetch_media, 'ideacut_clip_highlights': t_clip_highlights,
+                'ideacut_trend_capture': t_trend_capture, 'ideacut_preview': t_preview, 'ideacut_export': t_export}
     for name, schema in TOOLS.items():
         ctx.register_tool(name=name, toolset='ideacut', schema={'name': name, **schema}, handler=tool(handlers[name]))
 
