@@ -773,15 +773,36 @@ def resolve_voice(voice=None, language=None, provider=None, rate=None, pitch=Non
     }
 
 
+def _get_secret(name, default=None):
+    """Read a credential through Hermes's profile-scoped secret store when available."""
+    try:
+        from agent.secret_scope import get_secret
+    except ImportError:
+        return os.environ.get(name, default)
+    return get_secret(name, default)
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse HTTP redirects on keyed vendor API calls so API keys cannot leak across redirects."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            req.full_url, code, f'Redirects are refused for keyed TTS API calls (HTTP {code})', headers, fp
+        )
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
 def provider_chain(preferred='auto'):
     """Ordered TTS providers to attempt, defaulting to keyless Edge TTS with graceful fallbacks."""
     preferred = (preferred or 'auto').strip().lower()
     available_byok = []
-    if os.environ.get('ELEVENLABS_API_KEY'):
+    if _get_secret('ELEVENLABS_API_KEY'):
         available_byok.append('elevenlabs')
-    if os.environ.get('GEMINI_API_KEY'):
+    if _get_secret('GEMINI_API_KEY'):
         available_byok.append('gemini')
-    if os.environ.get('GOOGLE_TTS_API_KEY') or os.environ.get('GOOGLE_API_KEY'):
+    if _get_secret('GOOGLE_TTS_API_KEY'):
         available_byok.append('google')
 
     order = []
@@ -853,7 +874,7 @@ def _speak_edge(text, raw_path, voice_id, rate='+0%', pitch='+0Hz'):
 
 
 def _speak_elevenlabs(text, raw_path, voice_id, model_id='eleven_multilingual_v2'):
-    api_key = os.environ.get('ELEVENLABS_API_KEY')
+    api_key = _get_secret('ELEVENLABS_API_KEY')
     if not api_key:
         raise RuntimeError('ELEVENLABS_API_KEY is not set')
     safe_voice = re.sub(r'[^A-Za-z0-9_-]', '', str(voice_id or ''))
@@ -870,7 +891,7 @@ def _speak_elevenlabs(text, raw_path, voice_id, model_id='eleven_multilingual_v2
         'Content-Type': 'application/json',
         'Accept': 'application/json',
     })
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with _NO_REDIRECT_OPENER.open(req, timeout=60) as resp:
         data = json.loads(resp.read().decode('utf-8'))
     audio_b64 = data.get('audio_base64')
     if not audio_b64:
@@ -880,7 +901,7 @@ def _speak_elevenlabs(text, raw_path, voice_id, model_id='eleven_multilingual_v2
 
 
 def _speak_gemini(text, raw_path, voice_id):
-    api_key = os.environ.get('GEMINI_API_KEY')
+    api_key = _get_secret('GEMINI_API_KEY')
     if not api_key:
         raise RuntimeError('GEMINI_API_KEY is not set')
     model_name = os.environ.get('IDEACUT_GEMINI_TTS_MODEL') or 'gemini-2.5-flash-preview-tts'
@@ -896,7 +917,7 @@ def _speak_gemini(text, raw_path, voice_id):
         'x-goog-api-key': api_key,
         'Content-Type': 'application/json',
     })
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with _NO_REDIRECT_OPENER.open(req, timeout=60) as resp:
         data = json.loads(resp.read().decode('utf-8'))
     parts = (((data.get('candidates') or [{}])[0]).get('content') or {}).get('parts') or []
     inline = next((p.get('inlineData') for p in parts if isinstance(p, dict) and p.get('inlineData')), None)
@@ -932,7 +953,7 @@ def _pitch_to_semitones(pitch_str):
 
 
 def _speak_google(text, raw_path, voice_id, language='en', rate='+0%', pitch='+0Hz'):
-    api_key = os.environ.get('GOOGLE_TTS_API_KEY') or os.environ.get('GOOGLE_API_KEY')
+    api_key = _get_secret('GOOGLE_TTS_API_KEY')
     if not api_key:
         raise RuntimeError('GOOGLE_TTS_API_KEY is not set')
     lang_code = 'id-ID' if language == 'id' else 'en-US'
@@ -950,7 +971,7 @@ def _speak_google(text, raw_path, voice_id, language='en', rate='+0%', pitch='+0
         'X-Goog-Api-Key': api_key,
         'Content-Type': 'application/json',
     })
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with _NO_REDIRECT_OPENER.open(req, timeout=60) as resp:
         data = json.loads(resp.read().decode('utf-8'))
     content = data.get('audioContent')
     if not content:
@@ -979,18 +1000,11 @@ def _speak_kokoro(text, raw_path, voice_id, language='en'):
 
 
 def _speak_hermes(text, raw_path, voice_id=None):
-    mod_name = 'tools.' + 'tts_tool'
     try:
-        tts_mod = importlib.import_module(mod_name)
+        from tools.tts_tool import text_to_speech_tool
     except ImportError:
-        host = Path.home() / 'AppData/Local/hermes/hermes-agent'
-        if not host.is_dir():
-            raise RuntimeError('Hermes TTS module not available') from None
-        if str(host) not in sys.path:
-            sys.path.insert(0, str(host))
-        tts_mod = importlib.import_module(mod_name)
-    fn = getattr(tts_mod, 'text_to_speech_tool')
-    res_raw = fn(text, output_path=str(raw_path), voice_id=voice_id) if voice_id else fn(text, output_path=str(raw_path))
+        raise RuntimeError('Hermes TTS module not available') from None
+    res_raw = text_to_speech_tool(text, output_path=str(raw_path), voice_id=voice_id) if voice_id else text_to_speech_tool(text, output_path=str(raw_path))
     result = json.loads(res_raw)
     if not result.get('success'):
         raise RuntimeError(result.get('error') or 'Hermes TTS provider failed')

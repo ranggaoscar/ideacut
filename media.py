@@ -178,9 +178,18 @@ def search_archive(query, kind='both', count=5):
     return out
 
 
+def _get_secret(name, default=None):
+    """Read a credential through Hermes's profile-scoped secret store when available."""
+    try:
+        from agent.secret_scope import get_secret
+    except ImportError:
+        return os.environ.get(name, default)
+    return get_secret(name, default)
+
+
 def search_pexels(query, kind='both', count=5, orientation=None):
     """Search Pexels API (BYOK via PEXELS_API_KEY)."""
-    key = os.environ.get('PEXELS_API_KEY')
+    key = _get_secret('PEXELS_API_KEY')
     if not key:
         raise RuntimeError('PEXELS_API_KEY is not set')
     headers = {'Authorization': key}
@@ -222,7 +231,7 @@ def search_pexels(query, kind='both', count=5, orientation=None):
 
 def search_pixabay(query, kind='both', count=5, orientation=None):
     """Search Pixabay API (BYOK via PIXABAY_API_KEY)."""
-    key = os.environ.get('PIXABAY_API_KEY')
+    key = _get_secret('PIXABAY_API_KEY')
     if not key:
         raise RuntimeError('PIXABAY_API_KEY is not set')
     ori = f'&orientation={quote_plus("vertical" if orientation == "portrait" else "horizontal")}' if orientation in ('landscape', 'portrait') else ''
@@ -276,9 +285,9 @@ def fetch_media(query, dest_dir, kind='both', count=3, source='auto', orientatio
 
     if source == 'auto':
         providers = ['archive', 'wikimedia'] if kind == 'video' else ['wikimedia', 'archive']
-        if os.environ.get('PEXELS_API_KEY'):
+        if _get_secret('PEXELS_API_KEY'):
             providers.append('pexels')
-        if os.environ.get('PIXABAY_API_KEY'):
+        if _get_secret('PIXABAY_API_KEY'):
             providers.append('pixabay')
     else:
         providers = [source]

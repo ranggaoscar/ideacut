@@ -297,5 +297,41 @@ class AutoDuckingTests(unittest.TestCase):
             self.assertIsNone(sound.track(silent, audio_dir, audio_dir / 'none.wav'))
 
 
+class SecretAndRedirectSecurityTests(unittest.TestCase):
+    def test_google_api_key_is_never_reused_for_google_tts(self):
+        with patch.dict(os.environ, {'GOOGLE_API_KEY': 'hermes-provider-key'}, clear=False):
+            os.environ.pop('GOOGLE_TTS_API_KEY', None)
+            self.assertNotIn('google', sound.provider_chain('auto'))
+            with self.assertRaisesRegex(RuntimeError, 'GOOGLE_TTS_API_KEY'):
+                sound._speak_google('hello', Path(tempfile.gettempdir()) / 'unused.mp3', 'en-US-Studio-O')
+
+    def test_no_redirect_handler_refuses_redirects_for_keyed_tts(self):
+        import urllib.error
+        import urllib.request
+        handler = sound._NoRedirectHandler()
+        req = urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/abc/with-timestamps')
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            handler.redirect_request(req, None, 302, 'Found', {}, 'https://evil.example/steal')
+        self.assertEqual(ctx.exception.code, 302)
+        ctx.exception.close()
+
+    def test_get_secret_delegates_to_agent_secret_scope_when_present(self):
+        import sys
+        import types
+        fake_agent = types.ModuleType('agent')
+        fake_scope = types.ModuleType('agent.secret_scope')
+        calls = []
+
+        def fake_get_secret(name, default=None):
+            calls.append(name)
+            return 'scoped-val' if name == 'ELEVENLABS_API_KEY' else default
+
+        fake_scope.get_secret = fake_get_secret
+        fake_agent.secret_scope = fake_scope
+        with patch.dict(sys.modules, {'agent': fake_agent, 'agent.secret_scope': fake_scope}):
+            self.assertEqual(sound._get_secret('ELEVENLABS_API_KEY'), 'scoped-val')
+            self.assertEqual(calls, ['ELEVENLABS_API_KEY'])
+
+
 if __name__ == '__main__':
     unittest.main()

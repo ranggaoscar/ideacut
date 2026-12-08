@@ -563,7 +563,17 @@ def _pinned_request(url, headers=None, timeout=30, max_redirects=5):
             conn.close()
             if not location:
                 raise RuntimeError(f'Redirect without Location header (HTTP {resp.status})')
-            current = urljoin(current, location)
+            next_url = urljoin(current, location)
+            next_parsed = urlsplit(next_url)
+            next_port = next_parsed.port or (443 if next_parsed.scheme == 'https' else 80)
+            if (
+                (next_parsed.hostname or '').lower() != (host or '').lower()
+                or next_port != port
+                or next_parsed.scheme != parsed.scheme
+            ):
+                # Drop caller-supplied headers (e.g. Authorization) when crossing origin boundaries.
+                req_headers = {'User-Agent': 'IDEA-CUT/2.0 (Hermes Plugin)'}
+            current = next_url
             continue
         return conn, resp, current
 

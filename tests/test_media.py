@@ -131,6 +131,56 @@ class FetchMediaTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     render.safe_download(bad_url, Path(tmp) / 'x.jpg', allowed_mimes=media.PHOTO_MIMES)
 
+    def test_pinned_request_drops_caller_headers_on_cross_host_redirect(self):
+        sent_headers = []
+
+        class _FakeResp:
+            def __init__(self, status, location=None):
+                self.status = status
+                self._loc = location
+
+            def getheader(self, name):
+                return self._loc if name.lower() == 'location' else None
+
+        class _FakeConn:
+            def __init__(self, host, port, timeout=None):
+                self.host = host
+                self.sock = None
+
+            def request(self, method, path, headers=None):
+                sent_headers.append((self.host, dict(headers or {})))
+
+            def getresponse(self):
+                if self.host == 'api.pexels.com':
+                    return _FakeResp(302, 'https://cdn.other.example/video.mp4')
+                return _FakeResp(200)
+
+            def close(self):
+                pass
+
+        class _FakeSock:
+            def close(self):
+                pass
+
+        import http.client
+        import socket
+        import ssl
+
+        with patch.object(render, '_reachable', return_value=True), \
+             patch.object(render, '_public_address', return_value='93.184.216.34'), \
+             patch.object(socket, 'create_connection', return_value=_FakeSock()), \
+             patch.object(ssl, 'create_default_context') as mock_ssl, \
+             patch.object(http.client, 'HTTPConnection', _FakeConn):
+            mock_ssl.return_value.wrap_socket.return_value = _FakeSock()
+            conn, resp, final_url = render._pinned_request(
+                'https://api.pexels.com/videos/search', headers={'Authorization': 'secret-key'}
+            )
+            conn.close()
+
+        self.assertEqual(final_url, 'https://cdn.other.example/video.mp4')
+        self.assertEqual(sent_headers[0][1].get('Authorization'), 'secret-key')
+        self.assertNotIn('Authorization', sent_headers[1][1])
+
 
 class ClipHighlightsTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'needs ffmpeg and ffprobe')
